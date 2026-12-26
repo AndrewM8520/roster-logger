@@ -47,6 +47,41 @@ export function screenHtml({ cells = SAMPLE, first = '2027-01-18', holidays = {}
   <table><tr>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<th>${d}</th>`).join('')}</tr>${rows.join('')}</table></main>`;
 }
 
+// Runs in the page. Each new dot is the average of the ones it replaces, worked out here because
+// browsers shrink pictures in their own ways, and some skip over thin lines.
+async function shrink([png, mime, quality, by]) {
+  const picture = new Image();
+  picture.src = `data:image/png;base64,${png}`;
+  await picture.decode();
+  const from = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });
+  from.getContext('2d').drawImage(picture, 0, 0);
+  // One direction, then the other. step is how far apart neighbours are in the list of dots.
+  const squeeze = (dots, length, step, rows, rowStep) => {
+    const short = Math.round(length * by);
+    const out = new Float32Array(short * rows * 3);
+    const [outStep, outRowStep] = step === 1 ? [1, short] : [rows, 1];
+    for (let i = 0; i < short; i++) {
+      const [start, end] = [i / by, Math.min(length, (i + 1) / by)];
+      for (let j = Math.floor(start); j < end; j++) {
+        const part = (Math.min(end, j + 1) - Math.max(start, j)) / (end - start);
+        for (let row = 0; row < rows; row++) for (let c = 0; c < 3; c++) out[(i * outStep + row * outRowStep) * 3 + c] += part * dots[(j * step + row * rowStep) * 3 + c];
+      }
+    }
+    return out;
+  };
+  const { width, height } = from;
+  const { data } = from.getContext('2d').getImageData(0, 0, width, height);
+  const dots = new Float32Array(width * height * 3);
+  for (let i = 0; i < width * height; i++) for (let c = 0; c < 3; c++) dots[i * 3 + c] = data[i * 4 + c];
+  const [w, h] = [Math.round(width * by), Math.round(height * by)];
+  const small = squeeze(squeeze(dots, width, 1, height, width), height, w, w, 1);
+  const image = new ImageData(w, h);
+  for (let i = 0; i < w * h; i++) { for (let c = 0; c < 3; c++) image.data[i * 4 + c] = Math.round(small[i * 3 + c]); image.data[i * 4 + 3] = 255; }
+  const to = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  to.getContext('2d').putImageData(image, 0, 0);
+  return to.toDataURL(mime, quality).split(',')[1];
+}
+
 // scale 1.2 is a big iPhone, 1.05 a mini and .72 an SE. Safari's engine leaves a table's thin lines
 // out at some in-between scales, like .85 and 1.7. iPhones draw at exactly 2 or 3, so the small ones
 // are drawn at 2 and then shrunk.
@@ -57,16 +92,7 @@ export async function takeScreenshot(browser, { scale = 1.2, type = 'png', quali
   await page.setContent(screenHtml({ cutOff, ...options }));
   let buffer = await page.screenshot(small ? {} : { type, ...(quality && { quality }) });
   if (small) {
-    const shrunk = await page.evaluate(async ([png, mime, q, by]) => {
-      const picture = new Image();
-      picture.src = `data:image/png;base64,${png}`;
-      await picture.decode();
-      const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(picture.width * by), height: Math.round(picture.height * by) });
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL(mime, q).split(',')[1];
-    }, [buffer.toString('base64'), `image/${type}`, quality && quality / 100, scale / 2]);
+    const shrunk = await page.evaluate(shrink, [buffer.toString('base64'), `image/${type}`, quality && quality / 100, scale / 2]);
     buffer = Buffer.from(shrunk, 'base64');
   }
   await context.close();
