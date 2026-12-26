@@ -3,6 +3,9 @@ node_modules/
 npm-debug.log*
 app/vendor/
 
+# Made-up screenshots a failed test couldn't read
+test-results/
+
 # Real rosters. They name everyone on them, so they never go in the repo
 private/
 *.pdf

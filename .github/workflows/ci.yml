@@ -60,3 +60,11 @@ jobs:
       - run: npm run test:browser
         env:
           BROWSER: ${{ matrix.browser }}
+      # The made-up screenshots this browser drew that couldn't be read
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unread-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

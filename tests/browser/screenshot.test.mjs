@@ -1,6 +1,7 @@
 // The leopard version, from a made-up screenshot to the calendar
 import test, { after, afterEach, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { startBrowser } from './open-app.mjs';
 import { fakeGoogle } from './fake-google.mjs';
 import { D, N } from '../make-screen.mjs';
@@ -40,14 +41,20 @@ test('a screenshot is read, saved and checked, and nothing but the shifts leaves
 
 test('on any phone, or as a compressed copy, each day is right or asked about', async () => {
   const sizes = [{ scale: 1.05 }, { scale: .85 }, { scale: .72 }, { type: 'jpeg', quality: 90 }, { type: 'jpeg', quality: 75 }];
-  await Promise.all(sizes.map(async size => {
+  const wrong = await Promise.all(sizes.map(async size => {
     const { page, chooseFile } = await open();
-    await chooseFile(await browser.screenshot(size));
-    assert.deepEqual(await page.locator('.problem').allInnerTexts(), [], JSON.stringify(size));
+    const file = await browser.screenshot(size);
+    await chooseFile(file);
     const shown = await list(page);
-    assert.deepEqual(Object.keys(shown), Object.keys(expected), JSON.stringify(size));
-    for (const [date, words] of Object.entries(shown)) assert.ok(words === expected[date] || /can’t read/.test(words), `${JSON.stringify(size)} ${date} ${words}`);
+    const problems = await page.locator('.problem').allInnerTexts();
+    const bad = Object.keys(expected).filter(date => shown[date] !== expected[date] && !/can’t read/.test(shown[date] ?? ''));
+    if (!bad.length && !problems.length && Object.keys(shown).length === Object.keys(expected).length) return [];
+    // CI keeps these, to see what another browser drew. They're made up, so there's nothing private in them.
+    await mkdir('test-results', { recursive: true });
+    await writeFile(`test-results/${JSON.stringify(size).replace(/\W+/g, '-')}-${file.name}`, file.buffer);
+    return [{ size, problems, shown }];
   }));
+  assert.deepEqual(wrong.flat(), []);
 });
 
 test('a holiday’s name over a shift means it’s asked about', async () => {
