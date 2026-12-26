@@ -4,17 +4,19 @@
 @font-face { font-family: Nunito; src: url('../vendor/nunito-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: Nunito; src: url('../vendor/nunito-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 
+/* --button is what buttons are filled with. --accent is the same colour for words, outlines and
+   ticks, which have to be lighter in dark mode to be readable */
 :root {
   color-scheme: light dark;
-  --page: #f1f8f5; --card: #fff; --ink: #28423f; --soft: #4e6a65; --line: #d7e9e2; --off: #e3ede9;
-  --band: #b9e2d3; --paws: .3; --button: #2b7566; --on-button: #fff; --mark: #ffe83d; --on-mark: #28332f; --choice: #2b7566;
+  --page: #fbf4f5; --card: #fff; --ink: #3b1f29; --soft: #73545e; --line: #f0dfe3; --off: #f1e5e8;
+  --band: #7a1f3d; --on-band: #fff; --paws: .13; --button: #7a1f3d; --on-button: #fff; --accent: #7a1f3d; --mark: #ffe83d; --on-mark: #33262a;
   --day: #ffe8c7; --night: #dcdff3; --leave: #c9ecf0;
   --round: 1.5rem;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #14211f; --card: #1e2f2c; --ink: #e4f0ec; --soft: #a6beb7; --line: #324743; --off: #2a3d39;
-    --band: #24443d; --paws: .07; --button: #8fd6c1; --on-button: #10231f; --mark: #f2da2e; --choice: #8fd6c1;
+    --page: #1c1115; --card: #2a1a20; --ink: #f7e9ed; --soft: #c9adb6; --line: #47303a; --off: #3a262e;
+    --band: #5e1830; --paws: .08; --button: #a3335a; --accent: #f3a9bf; --mark: #f2da2e;
     --day: #f0d6ad; --night: #c6cae8; --leave: #aedbe0;
   }
 }
@@ -27,18 +29,29 @@ h2 { font-size: 1.3125rem; line-height: 1.25; margin: 0 0 .625rem; }
 p { margin: 0 0 .75rem; }
 .hidden-text { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hint { color: var(--soft); font-size: .9375rem; margin: .25rem 0 0; overflow-wrap: anywhere; }
-:focus-visible { outline: 3px solid var(--button); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 h2:focus { outline: none; }
 
-/* The cat looks over the edge of the green, with its paws on it */
-header { position: relative; background: var(--band); }
+/* The cat looks over the edge of the burgundy, with its paws on it */
+header { position: relative; color: var(--on-band); background: var(--band); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 header::before { content: ''; position: absolute; inset: 0; background: url('../art/paws.svg') 0 0 / 15rem auto; opacity: var(--paws); }
 header > div { position: relative; max-width: 34rem; height: 8.375rem; margin: 0 auto; padding: 2.75rem 1.5rem 0; }
 header > div::after { content: ''; position: absolute; right: 1.25rem; bottom: -.75rem; width: 8rem; height: 7.5rem; background: url('../art/cat-peeking.svg') 0 0 / 100% no-repeat; }
 h1 { font-size: 1.875rem; line-height: 1.1; margin: 0; }
+/* Once a roster is open the shifts matter more, so the cat moves over */
+.open header::before { background-position: 0 -.875rem; }
+.open header > div { height: 5.25rem; padding-top: 1.75rem; }
+.open header > div::after { width: 5.5rem; height: 5.156rem; bottom: -.516rem; }
+.open h1 { font-size: 1.375rem; }
+.open h1 br { display: none; }
 
 /* The space at the bottom is for Netlify's badge, which sits over that corner of the page */
-main { max-width: 34rem; margin: 0 auto; padding: 2rem 1.25rem calc(8rem + env(safe-area-inset-bottom)); display: grid; gap: 1.5rem; }
+main {
+  --side: 1.25rem;
+  max-width: 34rem; margin: 0 auto; display: grid; gap: 1.5rem;
+  padding: 2rem max(var(--side), env(safe-area-inset-right)) calc(8rem + env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left));
+}
+@media (max-width: 24rem) { main { --side: 1rem; } }
 main > * { min-width: 0; }
 .card { background: var(--card); border-radius: var(--round); }
 
@@ -51,17 +64,25 @@ main > * { min-width: 0; }
 
 button, .file span {
   display: inline-block; font: inherit; font-weight: 700; text-align: center; cursor: pointer; min-height: 2.75rem;
-  color: var(--button); background: transparent; border: 2px solid var(--button); border-radius: 2rem; padding: .5rem 1.25rem;
+  color: var(--accent); background: transparent; border: 2px solid; border-radius: 2rem; padding: .5rem 1.25rem;
+  touch-action: manipulation;
 }
-button.main, .file span { display: block; width: 100%; min-height: 3.5rem; padding-block: .8rem; font-size: 1.125rem; color: var(--on-button); background: var(--button); }
-.problem button { margin: .25rem .35rem .25rem 0; color: inherit; border-color: currentcolor; }
+button.main, .file span { display: block; width: 100%; min-height: 3.5rem; padding-block: .8rem; font-size: 1.125rem; color: var(--on-button); background: var(--button); border-color: var(--button); }
+.problem button { margin: .25rem .35rem .25rem 0; color: inherit; }
 button:active:not(:disabled), .file:active span { transform: scale(.98); }
 /* Once a roster is open, saving is the main thing to do */
-.file.again:not(.waiting) span { color: var(--button); background: transparent; }
+.file.again:not(.waiting) span { color: var(--accent); background: transparent; border-color: currentcolor; }
 button:disabled, .file.waiting span { cursor: default; color: var(--soft); background: var(--off); border-color: var(--off); }
 .file { position: relative; display: block; }
 .file input { position: absolute; inset: 0; width: 100%; opacity: 0; }
-.file input:focus-visible + span { outline: 3px solid var(--button); outline-offset: 2px; }
+.file input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { button:hover:not(:disabled), .file:not(.waiting):hover span { filter: brightness(1.15); } }
+
+/* What's left to answer, with a button that goes to it. Always this tall, so the page doesn't
+   jump when the last answer takes the button away */
+.jump { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3rem; margin-bottom: .625rem; }
+.jump p { margin: 0; min-width: 0; }
+.jump button { flex: none; color: var(--on-mark); background: var(--mark); border-color: var(--mark); }
 
 .sticker { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--off) center / 86% no-repeat; }
 .sticker.day { background-color: var(--day); background-image: url('../art/cat-awake.svg'); }
@@ -81,22 +102,27 @@ button:disabled, .file.waiting span { cursor: default; color: var(--soft); backg
 .calendar .doubt { background: var(--mark); }
 .calendar .doubt > span { color: var(--on-mark); }
 
-.row-picture { margin: 0; padding: .75rem 1rem 1rem; display: grid; gap: .375rem; }
+/* Each printed column sits under the same day in the calendar above, to compare them straight down */
+.row-picture { margin: 0; padding: .75rem .5rem; display: grid; gap: .375rem; }
 .row-picture canvas { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: .375rem; }
 .row-picture figcaption { color: var(--soft); font-size: .875rem; border-top: 1px solid var(--line); padding-top: .625rem; }
 .row-picture figcaption + canvas { width: 32%; min-width: 7rem; }
 
 /* Always light, or in dark mode the empty circles would look filled in */
-.question, .problem { color-scheme: light; background: var(--mark); color: var(--on-mark); border: 0; border-radius: var(--round); margin: 0 0 .75rem; padding: 1rem 1.25rem; min-width: 0; }
+.question, .problem { color-scheme: light; background: var(--mark); color: var(--on-mark); border: 0; border-radius: var(--round); margin: 0 0 .75rem; padding: 1rem; min-width: 0; scroll-margin-top: 1rem; }
 .question legend { float: left; width: 100%; padding: 0; font-weight: 700; }
 .question legend + p { clear: both; padding-top: .15rem; }
 .question p:last-child, .problem p:last-child { margin-bottom: 0; }
 .question :focus-visible, .problem :focus-visible { outline-color: var(--on-mark); }
 .question.answered { color-scheme: inherit; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 3px var(--mark); }
-.question.answered :focus-visible { outline-color: var(--button); }
-.options { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
-.options label { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; cursor: pointer; }
-.options input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--choice); }
+.question.answered :focus-visible { outline-color: var(--accent); }
+.options { display: grid; gap: .5rem; }
+.options.pairs { grid-template-columns: repeat(auto-fit, minmax(8.25rem, 1fr)); }
+.options.pairs label:last-child { grid-column: 1 / -1; }
+.options label { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem .75rem; border-radius: .875rem; background: rgb(255 255 255 / .6); cursor: pointer; touch-action: manipulation; }
+.options input { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--accent); }
+.answered .options label { background: var(--page); }
+.answered .options label:has(:checked) { box-shadow: inset 0 0 0 2px var(--accent); }
 
 .shifts, .saved { list-style: none; margin: 0; padding: .375rem 1rem; }
 .shifts li { display: flex; align-items: center; gap: .75rem; padding: .5rem 0; line-height: 1.3; }
@@ -115,6 +141,7 @@ button:disabled, .file.waiting span { cursor: default; color: var(--soft); backg
 .save, .result { display: grid; gap: .25rem; }
 .save p, .save .problem { margin-bottom: .75rem; }
 .result .hint { margin: .75rem 0 1rem; }
+.result .hint + .hint { margin-top: -.5rem; }
 .problem .saved li { padding: .6rem 0; }
 .problem .saved { background: none; margin-bottom: 1rem; padding: 0; }
 .problem .saved li { border-color: currentcolor; }

@@ -109,6 +109,60 @@ test('the name is remembered on the device', async () => {
   assert.equal(await page.inputValue('#name'), 'WATTLE K.');
 });
 
+test('a personal link fills in the details, and they’re never sent anywhere', async () => {
+  const { page, choose, contacted } = await browser.open({ link: '#name=WATTLE%20K.&work=Ward%201' });
+  assert.equal(await page.inputValue('#name'), 'WATTLE K.');
+  assert.equal(await page.inputValue('#location'), 'Ward 1');
+  await choose({ name: null });
+  assert.match(await page.innerText('.chosen'), /WATTLE K\.\s+Ward 1/);
+  // Changed by hand, so the same link doesn't change it back
+  await page.click('#change');
+  await page.fill('#location', 'Ward 2');
+  await page.click('text=Done');
+  await page.reload();
+  assert.equal(await page.inputValue('#location'), 'Ward 2');
+  assert.ok(contacted.every(r => !/WATTLE|Ward/i.test(r.url.split('#')[0] + r.body)));
+  // Another link opened in the same tab
+  await page.evaluate(() => { location.hash = 'name=BANKSIA%20J.&work=Ward%203'; });
+  await page.waitForFunction(() => document.getElementById('name')?.value === 'BANKSIA J.');
+  assert.equal(await page.inputValue('#location'), 'Ward 3');
+});
+
+test('what’s left to check is counted at the top, and one tap goes to it', async () => {
+  const { page, choose, pick } = await browser.open();
+  await choose({ cells: cellsFrom('D|D?| | |D|D| | | | |N|N|N| '), mine: { hours: '99' } });
+  assert.match(await page.innerText('.jump'), /6 shifts\s+1 to check/);
+  assert.equal(await page.locator('.question').first().evaluate(q => q.getBoundingClientRect().top > innerHeight), true);
+  await page.click('.jump button');
+  await page.waitForFunction(() => { const { top } = document.querySelector('.question').getBoundingClientRect(); return top >= 0 && top < 40; });
+  assert.equal(await page.evaluate(() => document.activeElement.type), 'radio');
+  await pick('code-', 'ICU Day');   // which leaves the total as the next question
+  assert.match(await page.innerText('.jump'), /7 shifts\s+1 to check/);
+  await pick('hours', 'checked it');
+  assert.equal(await page.locator('.jump button').count(), 0);
+});
+
+test('changing the details doesn’t bring up a phone’s keyboard', async () => {
+  const { page, choose } = await browser.open();
+  await choose();
+  await page.click('#change');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'details');
+});
+
+// Netlify adds this to the live page only. When its styles were blocked, it opened out over the
+// buttons on any screen that wasn't exactly 390 by 844.
+test('Netlify’s badge can use its own styles on any size of screen', async () => {
+  const { page, problems } = await browser.open();
+  const colour = await page.evaluate(() => new Promise(resolve => {
+    const badge = document.createElement('iframe');
+    badge.srcdoc = `<style>:root { --width: ${innerWidth}px } p { color: rgb(1, 2, 3) }</style><p>Badge</p>`;
+    badge.onload = () => resolve(getComputedStyle(badge.contentDocument.querySelector('p')).color);
+    document.body.append(badge);
+  }));
+  assert.equal(colour, 'rgb(1, 2, 3)');
+  assert.deepEqual(problems, []);
+});
+
 test('shows the printed row, readable and not blank', async () => {
   const { page, choose } = await browser.open();
   await choose();
@@ -118,5 +172,8 @@ test('shows the printed row, readable and not blank', async () => {
     return shades.size;
   }));
   assert.equal(inks.length, 3);
+  // Each printed column is under the same day in the calendar
+  const edges = await page.evaluate(() => ['.calendar tbody tr', '.row-picture canvas:last-child'].map(s => { const { left, right } = document.querySelector(s).getBoundingClientRect(); return [left, right]; }));
+  assert.ok(edges[0].every((x, i) => Math.abs(x - edges[1][i]) < 2), String(edges));
   assert.ok(inks.every(n => n > 5), String(inks));
 });

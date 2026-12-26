@@ -6,7 +6,7 @@ import { startBrowser } from '../tests/browser/open-app.mjs';
 import { cellsFrom } from '../tests/make-roster.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const PHONE = { width: 390, height: 844 };
+const PHONE = { width: 375, height: 812 };   // an iPhone mini
 const browser = await startBrowser();
 
 const shoot = async act => {
@@ -26,7 +26,7 @@ const phones = await Promise.all([
 const { page: sheet } = await browser.open({ viewport: { width: 1280, height: 924 }, deviceScaleFactor: 1.5 });
 await sheet.goto('about:blank');
 await sheet.setContent(`<style>
-  body { margin: 0; height: 924px; display: flex; gap: 32px; align-items: center; justify-content: center; background: #8fc9b6; }
+  body { margin: 0; height: 924px; display: flex; gap: 32px; align-items: center; justify-content: center; background: #d3a3b0; }
   img { width: ${PHONE.width}px; border-radius: 32px; }
 </style>${phones.map(src => `<img src="data:image/png;base64,${src}">`).join('')}`);
 await mkdir(`${root}docs/images`, { recursive: true });

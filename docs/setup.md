@@ -10,6 +10,9 @@ It's a folder of plain files, so any static host works. On Netlify:
 3. If the page asks other people to log in to Netlify, open Project configuration, General,
    Visitor access, Project visibility, and choose Public. Newer Netlify teams start out private.
    Public is fine here: there's nothing on the page until someone opens their own roster.
+4. Netlify's free plan can add a "Powered by Netlify" badge to the corner of the page. The page
+   leaves room for it. [Some teams can turn it off](https://docs.netlify.com/manage/projects/powered-by-netlify-badge/)
+   under Project configuration, General.
 
 ## Connect Google Calendar
 
@@ -46,10 +49,23 @@ Google's review. Choose Continue, then tick **both** permissions:
 - **See the list of Google calendars you're subscribed to.** This is how it finds its own
   calendar the next time.
 
+## Fill in someone's details for them
+
+Put their name and workplace on the end of the address, with `%20` for each space:
+
+```
+https://your-site.netlify.app/#name=WATTLE%20K.&work=Ward%201
+```
+
+Send them that link and have them bookmark it. The part after the `#` isn't sent to the website,
+but anyone who has the link can read it, so don't post it anywhere public. If they change
+something on the page, their change is kept.
+
 ## On an iPhone
 
-- Open the page in Safari. The Google window may not open from a home-screen app. If you add
-  the page to the home screen, turn off Open as Web App.
+- Open the page in Safari, not inside a chat app, because Google blocks sign-in there. The Google
+  window may not open from a home-screen app either. If you add the page to the home screen, turn
+  off Open as Web App.
 - After the first save, open the Google Calendar app and check that **Work shifts** is ticked in
   the menu. Reminders need notifications turned on for that app.
 - For Apple's own Calendar app, add the Google account under Settings, Apps, Calendar, Calendar

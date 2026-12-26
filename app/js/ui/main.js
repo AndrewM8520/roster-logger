@@ -15,7 +15,7 @@ const settings = loadSettings();
 const fresh = () => ({
   busy: '', problem: '', suggestions: [], changing: false,
   fileName: '', pages: null, pdf: null, roster: null, row: null, pictures: null, answers: {},
-  calendar: null, existing: null, calendarAnswers: {}, result: null,
+  calendar: null, newCalendar: false, existing: null, calendarAnswers: {}, result: null,
 });
 let state = fresh();
 
@@ -26,6 +26,11 @@ function today() {
 const clockTime = text => {
   const [hour, minute] = text.split(':').map(Number);
   return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour < 12 ? 'am' : 'pm'}`;
+};
+const say = words => {
+  status.textContent = words;
+  const button = document.getElementById('go');
+  if (button) button.textContent = words;
 };
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -46,6 +51,15 @@ async function during(busy, work) {
   set({ busy: '' });
   if (state.problem) document.getElementById('problem')?.focus();
   else if (document.activeElement === document.body) document.querySelector('h2')?.focus({ preventScroll: true });
+}
+
+// On a small phone the next question can be a long way off the screen. This goes to it, or to
+// the save button if there's nothing left to answer.
+function showNext() {
+  const question = document.querySelector('.question:not(.answered)');
+  const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  (question ?? document.getElementById('go'))?.scrollIntoView({ behavior, block: question ? 'start' : 'center' });
+  question?.querySelector('input').focus({ preventScroll: true });
 }
 
 // ------------------------------------------------------------------ what the buttons do
@@ -74,11 +88,11 @@ const look = async () => {
   state.existing = state.calendar ? await google.listEvents(state.calendar, state.roster.dates) : [];
   state.calendarAnswers = {};
 };
+const lookAfter = first => during('Looking at your calendar', async () => { await first; state.result = null; await look(); })
+  .then(() => { if (!state.problem) showNext(); });
 // Google's window only opens straight from a tap, so signing in comes before anything else
-const connect = () => {
-  const signedIn = google.signIn();
-  return during('Looking at your calendar', async () => { await signedIn; await look(); });
-};
+const connect = () => lookAfter(google.signIn());
+const tryAgain = () => lookAfter();
 
 const save = () => {
   const { days } = currentReview();
@@ -86,8 +100,9 @@ const save = () => {
   if (!ready || !actions.length) return undefined;
   return during('Saving', async () => {
     try {
-      state.calendar ??= await google.makeCalendar(settings.location);
-      await google.save(state.calendar, actions, done => { status.textContent = `Saved ${done} of ${actions.length}`; });
+      if (!state.calendar) Object.assign(state, { calendar: await google.makeCalendar(settings.location), newCalendar: true });
+      await google.save(state.calendar, actions, done => say(`Saving ${done} of ${actions.length}`));
+      say('Checking your calendar');
       const missing = await readBack(actions);
       Object.assign(state, { result: { actions, missing } });
     } catch (error) {
@@ -109,7 +124,6 @@ async function readBack(actions) {
   return missing;
 }
 
-const tryAgain = () => during('Looking at your calendar', async () => { state.result = null; await look(); });
 const startAgain = () => { state.pdf?.close(); state = fresh(); render(); window.scrollTo(0, 0); };
 
 // ------------------------------------------------------------------------------- screens
@@ -123,6 +137,7 @@ function render() {
   if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
   status.textContent = state.busy;
   app.dataset.busy = state.busy;
+  document.body.classList.toggle('open', Boolean(state.row));
 }
 
 const sticker = kind => h('span', { class: `sticker ${kind}`, 'aria-hidden': 'true' }, kind === 'unknown' && '?');
@@ -131,23 +146,25 @@ const stickerFor = day => (day.kind === 'shift' ? day.shift : day.kind === 'allD
 const problemBox = () => state.problem && h('div', { class: 'problem', id: 'problem', tabindex: '-1' },
   h('p', {}, state.problem),
   state.suggestions.length > 0 && h('p', {}, 'Did you mean ', state.suggestions.map(name =>
-    h('button', { class: 'small', type: 'button', onclick: () => { settings.name = name; tryName(); } }, name))));
+    h('button', { type: 'button', onclick: () => { settings.name = name; tryName(); } }, name))));
 
 // Once a roster is open the form folds down to one line, so the shifts are at the top
 const chosen = () => h('section', { class: 'chosen', 'aria-label': 'Your roster' },
   h('p', {}, h('b', {}, state.row.name), h('span', { class: 'hint' }, [settings.location.trim(), state.fileName].filter(Boolean).join(', '))),
-  h('button', { id: 'change', class: 'small', type: 'button', disabled: Boolean(state.busy), onclick: () => { set({ changing: true }); document.getElementById('name').focus(); } }, 'Change'));
+  // Not straight into a box, or a phone's keyboard would cover the button for choosing another file
+  h('button', { id: 'change', type: 'button', disabled: Boolean(state.busy), onclick: () => { set({ changing: true }); document.getElementById('details').focus(); } }, 'Change'));
 
 function startForm() {
   const field = (key, label, hint, props) => h('div', { class: 'field' },
     h('label', { for: key }, label),
     h('input', {
-      id: key, type: 'text', value: settings[key], autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-describedby': `${key}-hint`,
+      id: key, type: 'text', value: settings[key], autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-describedby': `${key}-hint`,
+      onkeydown: event => { if (event.key === 'Enter') event.target.blur(); },   // puts a phone's keyboard away
       oninput: event => { settings[key] = event.target.value; }, ...props,
     }),
     h('p', { class: 'hint', id: `${key}-hint` }, hint));
 
-  return h('section', { class: 'start card', 'aria-label': 'Your roster' },
+  return h('section', { id: 'details', class: 'start card', 'aria-label': 'Your roster', tabindex: '-1' },
     field('name', 'Your name on the roster', 'Surname, then initial, like WATTLE K.', { onchange: () => { if (state.roster) tryName(); } }),
     field('location', 'Where you work', 'Optional. It goes on each shift.', { autocapitalize: 'words', onchange: () => saveSettings(settings) }),
     h('label', { class: `file${state.busy ? ' waiting' : ''}${state.row ? ' again' : ''}` },
@@ -163,9 +180,11 @@ function reviewScreen() {
   const checked = review(state.roster, state.row, state.answers, today());
   const comparison = checked.ready && state.existing ? currentComparison(checked.days) : null;
   const { dates } = state.roster;
+  const left = [...checked.questions, ...(comparison?.questions ?? [])].filter(q => !q.answer).length;
   return [
     h('section', { 'aria-labelledby': 'roster-title' },
       h('h2', { id: 'roster-title', tabindex: '-1' }, dateRange(dates[0], dates.at(-1))),
+      withJump(summary(checked.days), left),
       h('div', { class: 'card' },
         calendar(checked.days, comparison),
         h('figure', { class: 'row-picture' },
@@ -176,8 +195,17 @@ function reviewScreen() {
     comparison && questionList(comparison.questions, 'Your calendar is different', (id, value) => set({ calendarAnswers: { ...state.calendarAnswers, [id]: value } })),
     shiftList(checked, comparison),
     footnotes(checked),
-    saveBar(checked, comparison),
+    saveBar(checked, comparison, left),
   ];
+}
+
+const withJump = (words, left) => h('div', { class: 'jump' },
+  h('p', {}, words), left > 0 && h('button', { type: 'button', onclick: showNext }, `${left} to check`));
+
+function summary(days) {
+  const shifts = days.filter(d => d.kind === 'shift').length;
+  const leave = days.filter(d => d.kind === 'allDay').length;
+  return [shifts && count(shifts, 'shift'), leave && `${count(leave, 'day')} of leave`].filter(Boolean).join(' and ') || 'No shifts';
 }
 
 function picture(canvas, label) {
@@ -194,7 +222,7 @@ function questionList(questions, heading, onAnswer) {
     questions.map(q => h('fieldset', { class: q.answer ? 'question answered' : 'question', 'data-question': q.id },
       h('legend', {}, q.title),
       h('p', {}, q.text),
-      h('div', { class: 'options' }, q.options.map(option => {
+      h('div', { class: q.options.length > 2 ? 'options pairs' : 'options' }, q.options.map(option => {
         const id = `${q.id}-${option.value}`;
         const only = q.options.length === 1;
         return h('label', { for: id }, h('input', {
@@ -252,17 +280,14 @@ function footnotes({ leftOut, notes }) {
   return lines.length > 0 && h('ul', { class: 'notes' }, lines.map(line => h('li', {}, line)));
 }
 
-function saveBar(checked, comparison) {
-  const shifts = checked.days.filter(d => d.kind === 'shift').length;
-  const leave = checked.days.filter(d => d.kind === 'allDay').length;
-  const summary = [shifts && count(shifts, 'shift'), leave && `${count(leave, 'day')} of leave`].filter(Boolean).join(' and ') || 'No shifts';
+function saveBar(checked, comparison, left) {
   const button = (label, onclick, off) => h('button', { id: 'go', class: 'main', type: 'button', disabled: Boolean(off || state.busy), onclick }, state.busy || label);
 
   let content;
-  if (!checked.ready) content = [h('p', {}, 'Answer everything marked in yellow first.'), button('Connect Google Calendar', null, true)];
+  if (!checked.ready) content = [withJump('Answer everything marked in yellow first.', left), button('Connect Google Calendar', null, true)];
   else if (!google.isSetUp()) content = [h('p', {}, 'Google Calendar isn’t set up for this site yet, so shifts can be checked but not saved.')];
-  else if (!comparison) content = [h('p', {}, `${summary}. Nothing is saved until the next step.`), button('Connect Google Calendar', connect)];
-  else if (!comparison.ready) content = [h('p', {}, 'Answer the questions about your calendar first.'), button('Save to calendar', null, true)];
+  else if (!comparison) content = [h('p', {}, `${summary(checked.days)}. Nothing is saved until the next step.`), button('Connect Google Calendar', connect)];
+  else if (!comparison.ready) content = [withJump('Answer the questions about your calendar first.', left), button('Save to calendar', null, true)];
   else if (!comparison.actions.length) content = [h('p', {}, 'There’s nothing to add. Your calendar already has this roster.'), h('button', { type: 'button', onclick: startAgain }, 'Do another roster')];
   else {
     const doing = how => comparison.actions.filter(a => a.how === how).length;
@@ -294,9 +319,13 @@ function resultScreen() {
     h('h2', { tabindex: '-1' }, 'Saved and checked'),
     h('p', {}, `I read “${state.calendar.name}” back and it matches the roster. Shifts have a reminder ${REMINDER} minutes before.`),
     done(good),
+    state.newCalendar && h('p', { class: 'hint' }, `“${state.calendar.name}” is a new calendar. If you can’t see it in the Google Calendar app, tick it in the app’s menu.`),
     h('p', { class: 'hint' }, 'If you swap a shift, change it in Google Calendar. The app won’t undo it without asking.'),
     h('button', { type: 'button', onclick: startAgain }, 'Do another roster'))];
 }
+
+// Opening a personal link while the page is already open only changes the end of the address
+window.addEventListener('hashchange', () => window.location.reload());
 
 // A file dropped anywhere on the page works too
 document.addEventListener('dragover', event => event.preventDefault());

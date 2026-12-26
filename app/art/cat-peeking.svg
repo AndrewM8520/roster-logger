@@ -1,23 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 60">
-  <g fill="#f2a35e" stroke="#f2a35e" stroke-width="4" stroke-linejoin="round">
-  <path d="M14 31L15.5 14L28 22Z"/>
-  <path d="M50 31L48.5 14L36 22Z"/>
+  <clipPath id="head"><ellipse cx="32" cy="37" rx="21" ry="17"/></clipPath>
+  <ellipse cx="32" cy="37" rx="21" ry="17" fill="#fffaf5" stroke="#dcc6bd" stroke-width="1.6"/>
+  <g stroke-width="4" stroke-linejoin="round">
+  <path d="M14 31L15.5 14L28 22Z" fill="#f0964a" stroke="#f0964a"/>
+  <path d="M50 31L48.5 14L36 22Z" fill="#453a3e" stroke="#453a3e"/>
+  </g>
+  <g clip-path="url(#head)">
+  <path d="M8 18H30.5C31.5 24 30.5 28 29 31C29 38 24 42 18.5 41.5C15 41.5 12 40 8 41Z" fill="#f0964a"/>
+  <path d="M56 18H34.5C34 23 35 27 38.5 29C42 31 45 29.5 47 32C49 34.5 52 35.5 56 35Z" fill="#453a3e"/>
+  <ellipse cx="51" cy="46.5" rx="6" ry="4.5" fill="#f0964a"/>
   </g>
   <path d="M17.5 25L18 18L24 22Z" fill="#f9c6b4"/>
-  <path d="M46.5 25L46 18L40 22Z" fill="#f9c6b4"/>
-  <ellipse cx="32" cy="37" rx="21" ry="17" fill="#f2a35e"/>
-  <path d="M32 21v6M26.5 22v4.5M37.5 22v4.5" stroke="#d47c35" stroke-width="2.6" stroke-linecap="round"/>
-  <ellipse cx="32" cy="44" rx="9" ry="6.5" fill="#fff6ea"/>
+  <path d="M46.5 25L46 18L40 22Z" fill="#e8a9a4"/>
+  <path d="M22.5 26v3.5M26.8 23.5v4" stroke="#c96f2c" stroke-width="2.2" stroke-linecap="round"/>
   <path d="M29.7 40.5h4.6l-2.3 2.8z" fill="#e4798a" stroke="#e4798a" stroke-linejoin="round"/>
   <path d="M32 43.5q-2.5 4-5 1.2M32 43.5q2.5 4 5 1.2" fill="none" stroke="#5b3a22" stroke-width="1.7" stroke-linecap="round"/>
-  <path d="M8 38l7 1M8.5 44l7-1M56 38l-7 1M55.5 44l-7-1" stroke="#d47c35" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M8 38l7 1M8.5 44l7-1M56 38l-7 1M55.5 44l-7-1" stroke="#b39a92" stroke-width="1.5" stroke-linecap="round"/>
   <ellipse cx="23.5" cy="35.5" rx="2.7" ry="3.4" fill="#3a2a22"/>
   <ellipse cx="40.5" cy="35.5" rx="2.7" ry="3.4" fill="#3a2a22"/>
   <circle cx="24.4" cy="34.2" r="1" fill="#fff"/>
   <circle cx="41.4" cy="34.2" r="1" fill="#fff"/>
-  <g fill="#f2a35e">
-  <rect x="11" y="48" width="12" height="10.5" rx="5.25"/>
-  <rect x="41" y="48" width="12" height="10.5" rx="5.25"/>
+  <g stroke="#dcc6bd">
+  <rect x="11" y="48" width="12" height="10.5" rx="5.25" fill="#fffaf5"/>
+  <rect x="41" y="48" width="12" height="10.5" rx="5.25" fill="#f0964a" stroke="#f0964a"/>
   </g>
-  <path d="M15 55v2.5M19 55v2.5M45 55v2.5M49 55v2.5" stroke="#d47c35" stroke-linecap="round"/>
+  <path d="M15 55v2.5M19 55v2.5" stroke="#b39a92" stroke-linecap="round"/>
+  <path d="M45 55v2.5M49 55v2.5" stroke="#c96f2c" stroke-linecap="round"/>
 </svg>

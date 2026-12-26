@@ -1,16 +1,22 @@
-// Starts the app in the Chrome that's already installed, on a fixed day
-import { chromium } from 'playwright-core';
+// Starts the app on a fixed day, in the Chrome that's already installed. With BROWSER=webkit
+// it's Safari's engine instead, which is what every browser on an iPhone uses.
+import { chromium, webkit } from 'playwright-core';
 import { serve } from '../../scripts/serve.mjs';
 import { fakeGoogle } from './fake-google.mjs';
 import { ME, rosterPages, sampleStaff, toPdf } from '../make-roster.mjs';
 
+const launch = () => (process.env.BROWSER === 'webkit' ? webkit.launch() : chromium.launch({ channel: 'chrome' }));
+
+// An iPhone mini, with Safari's bars showing
+export const PHONE = { width: 375, height: 629 };
+
 export async function startBrowser() {
-  const [server, browser] = await Promise.all([serve(), chromium.launch({ channel: 'chrome' })]);
+  const [server, browser] = await Promise.all([serve(), launch()]);
   return {
     url: server.url,
     closePages: () => Promise.all(browser.contexts().map(c => c.close())),
     close: async () => { await browser.close(); server.close(); },
-    async open({ google = fakeGoogle(), viewport = { width: 390, height: 844 }, ...options } = {}) {
+    async open({ google = fakeGoogle(), link = '', viewport = PHONE, ...options } = {}) {
       const context = await browser.newContext({ viewport, timezoneId: 'Australia/Sydney', locale: 'en-AU', ...options });
       context.setDefaultTimeout(6_000);
       await google.attach(context);
@@ -21,7 +27,7 @@ export async function startBrowser() {
       page.on('pageerror', e => problems.push(String(e)));
       page.on('request', r => contacted.push({ url: r.url(), body: r.postData() ?? '' }));
       await page.clock.install({ time: new Date('2026-12-26T17:30:00+11:00') });
-      await page.goto(server.url);
+      await page.goto(server.url + link);
       await page.waitForSelector('#file', { state: 'attached' });
       return {
         page, google, problems, contacted,

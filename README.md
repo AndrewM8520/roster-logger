@@ -53,7 +53,7 @@ What has to be right, or answered, before anything is saved:
 | `app/js/core/` | The rules: reading the table, the codes, the checks, comparing calendars. No screen code, so they're tested in plain Node |
 | `app/js/services/` | Opening the PDF, and Google's sign-in and calendar |
 | `app/js/ui/` | The page |
-| `app/art/` | The cat: awake for days, asleep for nights, in sunglasses for leave |
+| `app/art/` | The cats: a calico awake for days, a grey one asleep for nights, the calico in sunglasses for leave |
 | `scripts/` | Local server, copying the PDF reader into place, screenshots |
 | `tests/` | Unit tests, browser tests against a fake Google, and a maker of made-up rosters |
 
@@ -67,8 +67,11 @@ cd roster-logger
 npm ci
 npm start              # http://localhost:8080
 npm run check          # lint and 31 unit tests, a few seconds
-npm run test:browser   # 21 tests in Chrome, under a minute
+npm run test:browser   # 25 tests in Chrome, about a minute
 ```
+
+The browser tests also run in WebKit, Safari's engine, because every browser on an iPhone uses
+it. Get it with `npx playwright-core install webkit`, then set `BROWSER=webkit`.
 
 It reads and checks rosters straight away. To save them you need your own Google client ID,
 because mine only works for the people I've added. Making one, and putting the page online,
@@ -91,6 +94,10 @@ lets it contact Google. A test checks that nothing but the person's own shifts i
 many day and night staff each date has. Adding those up again is a check that doesn't
 depend on the reading being right. On three real rosters, all 84 daily totals matched.
 
+**Personal details go in a link, not in the code.** This code is public, so it doesn't say who
+the app is for. A name and workplace can be filled in from the end of a personal link, after the
+`#`, which browsers don't send to the website. How to make one is in [docs/setup.md](docs/setup.md).
+
 **One event for each date, with a fixed id.** Google won't accept the same id twice, so
 pressing save again, or losing the connection halfway, can't make a double.
 
@@ -104,7 +111,8 @@ and not make a second. Access lasts an hour and isn't stored.
 ## Limitations and next steps
 
 - It has saved to a fake Google Calendar in the tests, but not to a real one yet.
-- It hasn't been tried on a real iPhone. It's been tested in Chrome at iPhone size.
+- It hasn't been tried on a real iPhone. It's been tested in Safari's engine at iPhone mini size,
+  which is close but not the same.
 - It can't see colours or crossed-out text, only the letters. That's one reason for showing the
   printed row next to what it read.
 - Scans and photos don't work, because there's no text in them.

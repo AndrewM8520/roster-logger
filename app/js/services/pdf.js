@@ -1,14 +1,19 @@
 // Reads the PDF on this device with pdf.js. Nothing here sends anything anywhere.
-import * as pdfjs from '../../vendor/pdf.min.mjs';
 import { RosterError } from '../core/roster.js';
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL('../../vendor/pdf.worker.min.mjs', import.meta.url).href;
+// It's half a megabyte, so it loads behind the page instead of keeping the page blank
+const loading = import('../../vendor/pdf.min.mjs').then(pdfjs => {
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('../../vendor/pdf.worker.min.mjs', import.meta.url).href;
+  return pdfjs;
+});
+loading.catch(() => {});   // reported when a file is chosen
 
 const SCALE = 4;   // dots for each point, so the small print stays sharp on a phone
 const BIGGEST = 20_000_000;
 
 export async function openPdf(file) {
   if (file.size > BIGGEST) throw new RosterError('That file is too big to be a roster.');
+  const pdfjs = await loading.catch(() => { throw new RosterError('The PDF reader hasn’t loaded. Check your connection, then reload the page.'); });
   const opening = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), verbosity: 0 });
   let pdf;
   try {
