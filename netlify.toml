@@ -1,0 +1,8 @@
+# Copies the PDF reader and typeface into place, then runs the tests. If one fails, the last
+# good version stays live. This overrides any build command set on Netlify's website.
+[build]
+  command = "npm run build && npm test"
+  publish = "app"
+
+[build.environment]
+  NODE_VERSION = "24"
