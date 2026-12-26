@@ -47,26 +47,26 @@ export function screenHtml({ cells = SAMPLE, first = '2027-01-18', holidays = {}
   <table><tr>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<th>${d}</th>`).join('')}</tr>${rows.join('')}</table></main>`;
 }
 
-// scale 1.2 is a big iPhone, 1.05 a mini and .72 an SE. No phone really draws at less than 1, and
-// Safari's engine leaves the calendar's lines out if it's made to, so those are drawn at twice the
-// size and then shrunk.
+// scale 1.2 is a big iPhone, 1.05 a mini and .72 an SE. Safari's engine leaves a table's thin lines
+// out at some in-between scales, like .85 and 1.7. iPhones draw at exactly 2 or 3, so the small ones
+// are drawn at 2 and then shrunk.
 export async function takeScreenshot(browser, { scale = 1.2, type = 'png', quality, cutOff, ...options } = {}) {
   const small = scale < 1;
-  const context = await browser.newContext({ viewport: { width: 1070, height: cutOff ? 780 : 1200 }, deviceScaleFactor: small ? scale * 2 : scale });
+  const context = await browser.newContext({ viewport: { width: 1070, height: cutOff ? 780 : 1200 }, deviceScaleFactor: small ? 2 : scale });
   const page = await context.newPage();
   await page.setContent(screenHtml({ cutOff, ...options }));
   let buffer = await page.screenshot(small ? {} : { type, ...(quality && { quality }) });
   if (small) {
-    const shrunk = await page.evaluate(async ([png, mime, q]) => {
+    const shrunk = await page.evaluate(async ([png, mime, q, by]) => {
       const picture = new Image();
       picture.src = `data:image/png;base64,${png}`;
       await picture.decode();
-      const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(picture.width / 2), height: Math.round(picture.height / 2) });
+      const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(picture.width * by), height: Math.round(picture.height * by) });
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
       return canvas.toDataURL(mime, q).split(',')[1];
-    }, [buffer.toString('base64'), `image/${type}`, quality && quality / 100]);
+    }, [buffer.toString('base64'), `image/${type}`, quality && quality / 100, scale / 2]);
     buffer = Buffer.from(shrunk, 'base64');
   }
   await context.close();
