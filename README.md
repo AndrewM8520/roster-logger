@@ -88,7 +88,7 @@ git clone https://github.com/AndrewM8520/roster-logger.git
 cd roster-logger
 npm ci
 npm start              # http://localhost:8080
-npm run check          # lint and 44 unit tests, a few seconds
+npm run check          # lint and 48 unit tests, a few seconds
 npm run test:browser   # 35 tests in Chrome, about a minute
 ```
 

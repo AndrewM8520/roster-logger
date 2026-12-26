@@ -70,8 +70,12 @@ export function findGrid(image) {
     let top = bar.bottom + 1;
     for (const [first, last] of lines) {
       const tall = first - top;
-      if (tall < wide * 0.4 || tall > wide * 1.7 || !hasColumns(image, bar.left, wide, top, first - 1)) break;
-      weeks.push({ top, bottom: first - 1 });
+      // A phone that has to shrink the page can leave a pale seam between the bar and its own edge.
+      // The weekday names are taller than this, so the bar's top half isn't mistaken for all of it.
+      if (tall <= wide * 0.04) { top = last + 1; continue; }
+      const edges = tall >= wide * 0.4 && tall <= wide * 1.7 && findColumns(image, bar, top, first - 1);
+      if (!edges) break;
+      weeks.push({ top, bottom: first - 1, edges });
       top = last + 1;
     }
     if (!weeks.length) continue;
@@ -89,15 +93,30 @@ export function findGrid(image) {
     return {
       left: bar.left, right: bar.right, top: barTop, wide,
       weeks: weeks.map(week => Array.from({ length: 7 }, (_, i) => ({
-        left: Math.round(bar.left + wide * i) + 3, right: Math.round(bar.left + wide * (i + 1)) - 3, top: week.top, bottom: week.bottom,
+        left: week.edges[i] + 3, right: week.edges[i + 1] - 3, top: week.top, bottom: week.bottom,
       }))),
     };
   }
   throw new RosterError('I can’t find the calendar in this picture. Use a screenshot of View Roster on Employee Online, with the days of the week and every week showing.');
 }
 
-const hasColumns = (image, left, wide, top, bottom) => [1, 2, 3, 4, 5, 6].every(i =>
-  [-2, -1, 0, 1, 2, 3].some(d => share(top, bottom, y => isLine(pixel(image, Math.round(left + wide * i) + d, y))) > 0.85));
+// Where the lines between the days are. They can be a little uneven. null if any of them is missing.
+function findColumns(image, { left, right }, top, bottom) {
+  const wide = (right - left) / 7;
+  const reach = Math.max(2, Math.round(wide * 0.04));
+  const edges = [left];
+  for (let i = 1; i <= 6; i++) {
+    const near = Math.round(left + wide * i);
+    let best = { x: null, share: 0.85 };
+    for (let x = near - reach; x <= near + reach; x++) {
+      const line = share(top, bottom, y => isLine(pixel(image, x, y)));
+      if (line > best.share) best = { x, share: line };
+    }
+    if (best.x === null) return null;
+    edges.push(best.x);
+  }
+  return [...edges, right];
+}
 
 function commonest(image, { left, right, top, bottom }) {
   const counts = new Map();
