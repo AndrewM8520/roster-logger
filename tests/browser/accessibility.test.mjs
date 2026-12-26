@@ -19,7 +19,7 @@ const tooSmall = () => [...document.querySelectorAll('button, input:not([type=ra
 test('no accessibility problems in light or dark, on a small phone or a laptop', async () => {
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   await Promise.all(SCREENS.map(async options => {
-    const { page, choose, pick, connect, save } = await browser.open({ bypassCSP: true, ...options });
+    const { page, choose, chooseFile, pick, connect, save } = await browser.open({ bypassCSP: true, ...options });
     const scan = async where => {
       const { violations } = await page.evaluate(() => globalThis.axe.run());
       assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes[0].html}`), [], `${where} ${JSON.stringify(options)}`);
@@ -35,6 +35,11 @@ test('no accessibility problems in light or dark, on a small phone or a laptop',
     await scan('ready to save');
     await save();
     await scan('saved');
+    await page.goto(`${browser.url}leopard.html`);
+    await page.evaluate(axe);
+    await scan('leopard start');
+    await chooseFile(await browser.screenshot({ holidays: { '2027-01-23': 'Made Up Public Holiday' } }));
+    await scan('leopard questions');
     await page.goto(`${browser.url}privacy.html`);
     await page.evaluate(axe);
     await scan('privacy');

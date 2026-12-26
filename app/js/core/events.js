@@ -1,7 +1,8 @@
 // Calendar events: what a day turns into, how it compares with what's already in the
 // calendar, and whether what was saved is what was meant.
-import { TIMES } from './codes.js';
+import { timesOf } from './codes.js';
 import { addDays, clockTime, dayAndDate } from './dates.js';
+import { asker } from './questions.js';
 
 export const TIMEZONE = 'Australia/Sydney';
 export const REMINDER = 30;   // minutes
@@ -23,11 +24,11 @@ export function eventFor(day, location = '') {
   if (day.kind === 'allDay') {
     return { ...event, start: { date: day.date }, end: { date: addDays(day.date, 1) }, reminders: { useDefault: false, overrides: [] } };
   }
-  const { start, end, endsNextDay } = TIMES[day.shift];
+  const { start, end } = timesOf(day);
   const at = (date, time) => ({ dateTime: `${date}T${time}:00`, timeZone: TIMEZONE });
   return {
     ...event, ...(location && { location }),
-    start: at(day.date, start), end: at(endsNextDay ? addDays(day.date, 1) : day.date, end),
+    start: at(day.date, start), end: at(end <= start ? addDays(day.date, 1) : day.date, end),
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: REMINDER }] },
   };
 }
@@ -49,15 +50,10 @@ export function describe(event) {
 // Compares the plan with the calendar. Swaps get made in the calendar by hand, so anything
 // that differs is asked about and nothing there is changed without an answer.
 export function compare(planned, existing, dates, answers = {}) {
-  const questions = [];
+  const { questions, ask } = asker(answers);
   const states = new Map();
   const actions = [];
   const final = new Map(existing.filter(e => e.status !== 'cancelled').map(e => [e.id, e]));
-  const ask = question => {
-    const answer = question.options.some(o => o.value === answers[question.id]) ? answers[question.id] : null;
-    questions.push({ ...question, answer });
-    return answer;
-  };
   const found = new Map(existing.map(e => [e.id, e]));
   const wanted = [];
 

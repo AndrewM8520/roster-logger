@@ -3,8 +3,9 @@
 [![CI](https://github.com/AndrewM8520/roster-logger/actions/workflows/ci.yml/badge.svg)](https://github.com/AndrewM8520/roster-logger/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-A web page that finds one person's shifts in a ward roster PDF, checks them, and puts them
-in their Google Calendar. If it isn't sure about something, it asks instead of guessing.
+A web page that finds one person's shifts in a ward roster PDF, or a screenshot of Employee
+Online, checks them, and puts them in their Google Calendar. If it isn't sure about something,
+it asks instead of guessing.
 
 ![A fortnight with cat stickers and one unknown code flagged in yellow, the shifts ready to save, and the saved shifts, from a made-up roster](docs/images/screens.png)
 
@@ -49,14 +50,34 @@ What has to be right, or answered, before anything is saved:
 | No day shift straight after a night | Two shifts that overlap |
 | Nothing in the calendar is different, deleted or in the way | Swaps that were made by hand |
 
+## The Employee Online version
+
+![A white cat on leopard print, a month read from a made-up screenshot with one unknown code flagged, and the saved shifts](docs/images/leopard.png)
+
+A friend sees her roster on Employee Online, the website NSW Health uses, and not in a PDF. So
+`leopard.html` reads a screenshot of it instead. Everything after the reading is
+the same code: the questions, comparing with the calendar, saving and reading back.
+
+A screenshot has no text in it, so there's more to get wrong, and the checks are different:
+
+| Check | What it catches |
+|---|---|
+| The month, the day numbers and the weekdays fit only one set of dates | The wrong month, or a week missing |
+| The calendar's lines are all there | A screenshot with the bottom cut off |
+| The times are read twice, and every digit has to agree | A 9 that looks like a 2 |
+| Shift times that are new to this person are asked about once | Both readings making the same mistake |
+| The box is the usual colour for its code | A shift that might be cancelled |
+| Nothing is written over the shift | Public holidays, which Employee Online prints on top |
+| The picture is big enough | Shrunken copies that were sent in a chat |
+
 | Folder | What's in it |
 |---|---|
-| `app/js/core/` | The rules: reading the table, the codes, the checks, comparing calendars. No screen code, so they're tested in plain Node |
-| `app/js/services/` | Opening the PDF, and Google's sign-in and calendar |
-| `app/js/ui/` | The page |
-| `app/art/` | The cats: a calico awake for days, a grey one asleep for nights, the calico in sunglasses for leave |
+| `app/js/core/` | The rules: reading the table or the picture, the codes, the checks, comparing calendars. No screen code, so they're tested in plain Node |
+| `app/js/services/` | Opening the PDF or the screenshot, and Google's sign-in and calendar |
+| `app/js/ui/` | The page. Both versions use the same one |
+| `app/art/` | The cats: a calico awake for days, a grey one asleep for nights, the calico in sunglasses for leave. `leopard/` has the white cat and the print |
 | `scripts/` | Local server, copying the PDF reader into place, screenshots |
-| `tests/` | Unit tests, browser tests against a fake Google, and a maker of made-up rosters |
+| `tests/` | Unit tests, browser tests against a fake Google, and makers of made-up rosters and screenshots |
 
 ## Getting started
 
@@ -67,8 +88,8 @@ git clone https://github.com/AndrewM8520/roster-logger.git
 cd roster-logger
 npm ci
 npm start              # http://localhost:8080
-npm run check          # lint and 33 unit tests, a few seconds
-npm run test:browser   # 27 tests in Chrome, about a minute
+npm run check          # lint and 44 unit tests, a few seconds
+npm run test:browser   # 35 tests in Chrome, about a minute
 ```
 
 The browser tests also run in WebKit, Safari's engine, because every browser on an iPhone uses
@@ -79,13 +100,19 @@ because mine only works on my site. Making one, and putting the page online,
 are in [docs/setup.md](docs/setup.md).
 
 What each code means is in `app/js/core/codes.js`, and it only fits this ward's roster. For
-another one, start there and with the column names in `app/js/core/roster.js`.
+another one, start there and with the column names in `app/js/core/roster.js`. Employee Online's
+codes are in `app/js/core/screen-review.js`.
 
 ## Design decisions
 
 **No AI.** The first plan was to have Claude read the roster. But these PDFs are exported from
 Excel, so the text and its exact position are already in the file. Reading those gives the
 same answer every time, costs nothing, and means the roster doesn't have to be sent anywhere.
+
+**A screenshot, not her password.** Signing in to Employee Online for someone would mean handling
+their work password, and hospitals tell staff not to share it. A screenshot only has what she can
+already see. It's read on the phone by [Tesseract](https://github.com/naptha/tesseract.js), a text
+reader that's served with the page, so the picture isn't sent anywhere either.
 
 **The roster stays on the device.** It lists everyone's shifts and leave, not only one
 person's. There's no server of mine for it to go to, and the page's security policy only
@@ -116,9 +143,12 @@ and not make a second. Access lasts an hour and isn't stored.
   which is close but not the same.
 - It can't see colours or crossed-out text, only the letters. That's one reason for showing the
   printed row next to what it read.
-- Scans and photos don't work, because there's no text in them.
+- Scans and photos of the PDF don't work, because there's no text in them.
+- The Employee Online version has only been tried on one person's screenshots. It knows D, N and
+  DO, and asks about any other code.
 - It can only see overlaps in its own calendar, not in the person's other ones.
-- Shift times are the same every time: 7 am to 7:30 pm, and 7 pm to 7:30 am, Sydney time.
+- With a PDF, shift times are the same every time: 7 am to 7:30 pm, and 7 pm to 7:30 am. A
+  screenshot has its own times. Both are Sydney time.
 
 ## How I built it
 
@@ -129,6 +159,6 @@ that it should ask whenever it's unsure, and what the app should and shouldn't d
 ## Licence
 
 MIT. See [LICENSE](LICENSE). `npm run build` copies in [pdf.js](https://github.com/mozilla/pdf.js)
-(Apache 2.0) and the [Mali](https://fonts.google.com/specimen/Mali) and
+and [Tesseract.js](https://github.com/naptha/tesseract.js) (both Apache 2.0), and the [Mali](https://fonts.google.com/specimen/Mali) and
 [Nunito](https://fonts.google.com/specimen/Nunito) typefaces (SIL Open Font License), with
 their licences.

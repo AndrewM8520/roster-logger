@@ -6,3 +6,8 @@
   Content-Security-Policy: frame-ancestors 'none'
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()
+
+# The page's own policy doesn't reach into this worker. It can run its text reader, and fetch
+# that from this site and nowhere else.
+/vendor/tesseract-worker.min.js
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'

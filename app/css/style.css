@@ -22,6 +22,20 @@
   }
 }
 
+/* The leopard version: a white cat on leopard print, and brown where the other one is burgundy */
+[data-look=leopard] {
+  --page: #fbf6ee; --ink: #33231a; --soft: #6b584a; --line: #eadfce; --off: #efe6d8;
+  --band: #d9a15c; --button: #3b2418; --accent: #7a4a1e;
+  --day: #ffe3b8;
+}
+@media (prefers-color-scheme: dark) {
+  [data-look=leopard] {
+    --page: #1a130e; --card: #271c15; --ink: #f6ebdf; --soft: #cdb8a3; --line: #47362a; --off: #38291f;
+    --band: #a87438; --button: #d9a15c; --on-button: #24160d; --accent: #eebd84;
+    --day: #f0d6ad;
+  }
+}
+
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 500 1.0625rem/1.4 Nunito, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
 b { font-weight: 700; }
@@ -45,6 +59,13 @@ h1 { font-size: 1.875rem; line-height: 1.1; margin: 0; }
 .open header > div::after { width: 5.5rem; height: 5.156rem; bottom: -.516rem; }
 .open h1 { font-size: 1.375rem; }
 .open h1 br { display: none; }
+
+/* The words need something plain behind them to be readable on the print */
+[data-look=leopard] header::before { background: url('../art/leopard/print.svg') 0 0 / 15rem auto; opacity: 1; }
+[data-look=leopard] header > div { padding-top: 2.25rem; }
+[data-look=leopard] header > div::after { background-image: url('../art/leopard/cat-peeking.svg'); }
+[data-look=leopard] h1 { display: inline-block; padding: .5rem .875rem .375rem; border-radius: 1rem; background: #33201a; color: #fff6e9; }
+[data-look=leopard] .open header > div { padding-top: 1.375rem; }
 
 main, footer { max-width: 34rem; margin: 0 auto; padding-inline: max(var(--side), env(safe-area-inset-left)) max(var(--side), env(safe-area-inset-right)); }
 main { display: grid; gap: 1.5rem; padding-block: 2rem; }
@@ -93,6 +114,9 @@ button:disabled, .file.waiting span { cursor: default; color: var(--soft); backg
 .sticker.day { background-color: var(--day); background-image: url('../art/cat-awake.svg'); }
 .sticker.night { background-color: var(--night); background-image: url('../art/cat-asleep.svg'); }
 .sticker.leave { background-color: var(--leave); background-image: url('../art/cat-shades.svg'); }
+[data-look=leopard] .sticker.day { background-image: url('../art/leopard/cat-awake.svg'); }
+[data-look=leopard] .sticker.night { background-image: url('../art/leopard/cat-asleep.svg'); }
+[data-look=leopard] .sticker.leave, [data-look=leopard] .big-cat { background-image: url('../art/leopard/cat-shades.svg'); }
 .sticker.unknown { background: var(--mark); color: var(--on-mark); font-size: 1.375rem; font-weight: 700; }
 
 .calendar { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: center; padding: .75rem .5rem 0; }
@@ -111,7 +135,8 @@ button:disabled, .file.waiting span { cursor: default; color: var(--soft); backg
 .row-picture { margin: 0; padding: .75rem .5rem; display: grid; gap: .375rem; }
 .row-picture canvas { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: .375rem; }
 .row-picture figcaption { color: var(--soft); font-size: .875rem; border-top: 1px solid var(--line); padding-top: .625rem; }
-.row-picture figcaption + canvas { width: 32%; min-width: 7rem; }
+/* The name comes first, and is only part of the row's width */
+.named figcaption + canvas { width: 32%; min-width: 7rem; }
 
 /* Always light, or in dark mode the empty circles would look filled in */
 .question, .problem { color-scheme: light; background: var(--mark); color: var(--on-mark); border: 0; border-radius: var(--round); margin: 0 0 .75rem; padding: 1rem; min-width: 0; scroll-margin-top: 1rem; }

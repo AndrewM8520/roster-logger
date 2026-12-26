@@ -93,6 +93,16 @@ Send them that link and have them bookmark it. The part after the `#` isn't sent
 but anyone who has the link can read it, so don't post it anywhere public. If they change
 something on the page, their change is kept.
 
+## The Employee Online version
+
+It's the same site with `leopard.html` on the end, like `https://your-site.netlify.app/leopard`.
+There's nothing more to set up: it uses the same Google client ID, because Google goes by the
+site and not the page. While the app is on Testing, add her Google address as a test user.
+
+To take the screenshot: open View Roster in Employee Online, scroll until the month and every week
+are showing, and take a normal screenshot. The first time, the page asks her to confirm each of her
+shift times. After that it only asks about new ones.
+
 ## On an iPhone
 
 - Open the page in Safari, not inside a chat app, because Google blocks sign-in there. The Google

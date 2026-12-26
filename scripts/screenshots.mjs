@@ -1,9 +1,10 @@
-// Takes the README's screenshots and the home-screen icon, from a made-up roster:
+// Takes the README's screenshots and the home-screen icons, from made-up rosters:
 // `npm run screenshots`
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { startBrowser } from '../tests/browser/open-app.mjs';
 import { cellsFrom } from '../tests/make-roster.mjs';
+import { D, N } from '../tests/make-screen.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const PHONE = { width: 375, height: 812 };   // an iPhone mini
@@ -15,6 +16,14 @@ const shoot = async act => {
   await act(app);
   return (await app.page.screenshot()).toString('base64');
 };
+// The same three, on the leopard version. The times have been confirmed before.
+const screenshot = await browser.screenshot({ cells: `${D}|${D}| | |DO|${N}|${N}| | |${D}|E 13:00 - 21:30| | | ` });
+const shootLeopard = async act => {
+  const app = await browser.open({ link: 'leopard.html', viewport: PHONE, deviceScaleFactor: 2, colorScheme: 'light', times: ['D 07:00-19:30', 'N 19:00-07:30'] });
+  await app.page.evaluate(() => document.fonts.ready);
+  await act(app);
+  return (await app.page.screenshot()).toString('base64');
+};
 const scrollTo = (page, selector) => page.locator(selector).first().evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 16));
 
 const phones = await Promise.all([
@@ -23,17 +32,32 @@ const phones = await Promise.all([
   shoot(async ({ page, pick, connect, save }) => { await pick('code-', 'ICU Night'); await connect(); await save(); await page.evaluate(() => window.scrollTo(0, 0)); }),
 ]);
 
-const { page: sheet } = await browser.open({ viewport: { width: 1280, height: 924 }, deviceScaleFactor: 1.5 });
-await sheet.goto('about:blank');
-await sheet.setContent(`<style>
-  body { margin: 0; height: 924px; display: flex; gap: 32px; align-items: center; justify-content: center; background: #d3a3b0; }
-  img { width: ${PHONE.width}px; border-radius: 32px; }
-</style>${phones.map(src => `<img src="data:image/png;base64,${src}">`).join('')}`);
-await mkdir(`${root}docs/images`, { recursive: true });
-await writeFile(`${root}docs/images/screens.png`, await sheet.screenshot());
+const leopards = await Promise.all([
+  shootLeopard(() => {}),
+  shootLeopard(({ chooseFile }) => chooseFile(screenshot)),
+  shootLeopard(async ({ page, chooseFile, pick, connect, save }) => { await chooseFile(screenshot); await pick('code-', 'A shift'); await connect(); await save(); await page.evaluate(() => window.scrollTo(0, 0)); }),
+]);
 
-await sheet.setViewportSize({ width: 120, height: 120 });
-await sheet.setContent(`<style>body { margin: 0 } svg { display: block; width: 120px }</style>${await readFile(`${root}app/icon.svg`, 'utf8')}`);
-await writeFile(`${root}app/icon-180.png`, await sheet.screenshot());
+const blank = async (width, height, deviceScaleFactor) => {
+  const { page } = await browser.open({ viewport: { width, height }, deviceScaleFactor });
+  await page.goto('about:blank');
+  return page;
+};
+await mkdir(`${root}docs/images`, { recursive: true });
+// The print makes a bigger file, and pre-commit stops anything over 500 KB
+for (const [name, pictures, colour, scale] of [['screens', phones, '#d3a3b0', 1.5], ['leopard', leopards, '#e6c79c', 1]]) {
+  const sheet = await blank(1280, 924, scale);
+  await sheet.setContent(`<style>
+    body { margin: 0; height: 924px; display: flex; gap: 32px; align-items: center; justify-content: center; background: ${colour}; }
+    img { width: ${PHONE.width}px; border-radius: 32px; }
+  </style>${pictures.map(src => `<img src="data:image/png;base64,${src}">`).join('')}`);
+  await writeFile(`${root}docs/images/${name}.png`, await sheet.screenshot());
+}
+
+const icon = await blank(120, 120, 1.5);
+for (const [from, to] of [['icon.svg', 'icon-180.png'], ['icon-leopard.svg', 'icon-leopard-180.png']]) {
+  await icon.setContent(`<style>body { margin: 0 } svg { display: block; width: 120px }</style>${await readFile(`${root}app/${from}`, 'utf8')}`);
+  await writeFile(`${root}app/${to}`, await icon.screenshot());
+}
 await browser.close();
-console.log('Saved docs/images/screens.png and app/icon-180.png');
+console.log('Saved the screenshots in docs/images and the icons in app');
