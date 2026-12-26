@@ -1,8 +1,8 @@
 import { findRow, readRoster, RosterError } from '../core/roster.js';
 import { review } from '../core/review.js';
-import { compare, plan, verify, REMINDER } from '../core/events.js';
+import { compare, eventId, plan, verify, REMINDER } from '../core/events.js';
 import { TIMES } from '../core/codes.js';
-import { dayAndDate, shortDate } from '../core/dates.js';
+import { dateRange, dayAndDate, dayName, shortDate } from '../core/dates.js';
 import { openPdf } from '../services/pdf.js';
 import * as google from '../services/google.js';
 import { loadSettings, saveSettings } from '../services/settings.js';
@@ -13,7 +13,7 @@ const status = document.getElementById('status');
 
 const settings = loadSettings();
 const fresh = () => ({
-  busy: '', problem: '', suggestions: [],
+  busy: '', problem: '', suggestions: [], changing: false,
   fileName: '', pages: null, pdf: null, roster: null, row: null, pictures: null, answers: {},
   calendar: null, existing: null, calendarAnswers: {}, result: null,
 });
@@ -45,6 +45,7 @@ async function during(busy, work) {
   }
   set({ busy: '' });
   if (state.problem) document.getElementById('problem')?.focus();
+  else if (document.activeElement === document.body) document.querySelector('h2')?.focus({ preventScroll: true });
 }
 
 // ------------------------------------------------------------------ what the buttons do
@@ -63,7 +64,7 @@ async function useName() {
   const { row, problem, suggestions } = findRow(state.roster, settings.name);
   if (!row) { Object.assign(state, { row: null, problem, suggestions }); return; }
   saveSettings(settings);
-  Object.assign(state, { row, answers: {}, calendarAnswers: {}, pictures: await state.pdf.pictures(row) });
+  Object.assign(state, { row, changing: false, answers: {}, calendarAnswers: {}, pictures: await state.pdf.pictures(row) });
 }
 const tryName = () => during('Finding your row', useName);
 
@@ -93,7 +94,7 @@ const save = () => {
       if (!google.signedIn()) state.existing = null;   // so the button offers to connect again
       throw error;
     }
-  });
+  }).then(() => { if (state.result) window.scrollTo(0, 0); });
 };
 
 // Google can take a moment to show a change, so a mismatch gets a second and third look
@@ -118,15 +119,24 @@ const currentComparison = days => compare(plan(days, settings.location.trim()), 
 
 function render() {
   const focused = document.activeElement?.id;
-  app.replaceChildren(...[state.result ? resultScreen() : [startForm(), state.row && reviewScreen()]].flat(Infinity).filter(Boolean));
+  app.replaceChildren(...[state.result ? resultScreen() : [state.row && !state.changing ? chosen() : startForm(), state.row && reviewScreen()]].flat(Infinity).filter(Boolean));
   if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
   status.textContent = state.busy;
+  app.dataset.busy = state.busy;
 }
+
+const sticker = kind => h('span', { class: `sticker ${kind}`, 'aria-hidden': 'true' }, kind === 'unknown' && '?');
+const stickerFor = day => (day.kind === 'shift' ? day.shift : day.kind === 'allDay' ? 'leave' : day.kind);
 
 const problemBox = () => state.problem && h('div', { class: 'problem', id: 'problem', tabindex: '-1' },
   h('p', {}, state.problem),
   state.suggestions.length > 0 && h('p', {}, 'Did you mean ', state.suggestions.map(name =>
     h('button', { class: 'small', type: 'button', onclick: () => { settings.name = name; tryName(); } }, name))));
+
+// Once a roster is open the form folds down to one line, so the shifts are at the top
+const chosen = () => h('section', { class: 'chosen', 'aria-label': 'Your roster' },
+  h('p', {}, h('b', {}, state.row.name), h('span', { class: 'hint' }, [settings.location.trim(), state.fileName].filter(Boolean).join(', '))),
+  h('button', { id: 'change', class: 'small', type: 'button', disabled: Boolean(state.busy), onclick: () => { set({ changing: true }); document.getElementById('name').focus(); } }, 'Change'));
 
 function startForm() {
   const field = (key, label, hint, props) => h('div', { class: 'field' },
@@ -137,13 +147,14 @@ function startForm() {
     }),
     h('p', { class: 'hint', id: `${key}-hint` }, hint));
 
-  return h('section', { class: 'start', 'aria-label': 'Your roster' },
+  return h('section', { class: 'start card', 'aria-label': 'Your roster' },
     field('name', 'Your name on the roster', 'Surname, then initial, like WATTLE K.', { onchange: () => { if (state.roster) tryName(); } }),
     field('location', 'Where you work', 'Optional. It goes on each shift.', { autocapitalize: 'words', onchange: () => saveSettings(settings) }),
     h('label', { class: `file${state.busy ? ' waiting' : ''}${state.row ? ' again' : ''}` },
       h('input', { id: 'file', type: 'file', accept: 'application/pdf,.pdf', disabled: Boolean(state.busy), onchange: event => { const [file] = event.target.files; if (file) chooseFile(file); } }),
       h('span', {}, state.busy === 'Reading the roster' ? 'Reading the roster' : state.fileName ? 'Choose a different roster' : 'Choose the roster PDF')),
     state.fileName && h('p', { class: 'hint' }, state.fileName),
+    state.changing && h('button', { type: 'button', onclick: () => set({ changing: false }) }, 'Done'),
     !state.row && problemBox(),
     !state.fileName && h('p', { class: 'hint' }, 'The roster is read on this device and isn’t uploaded. You’ll see your shifts before anything goes in your calendar.'));
 }
@@ -154,14 +165,16 @@ function reviewScreen() {
   const { dates } = state.roster;
   return [
     h('section', { 'aria-labelledby': 'roster-title' },
-      h('h2', { id: 'roster-title' }, `${dayAndDate(dates[0])} to ${dayAndDate(dates.at(-1))}`),
-      h('figure', { class: 'row-picture' },
-        picture(state.pictures.name, `The name on the row: ${state.row.name}`),
-        state.pictures.weeks.map((canvas, i) => picture(canvas, `Week ${i + 1} of your row, as printed`)),
-        h('figcaption', {}, `Your row on page ${state.row.page}, as printed`))),
+      h('h2', { id: 'roster-title', tabindex: '-1' }, dateRange(dates[0], dates.at(-1))),
+      h('div', { class: 'card' },
+        calendar(checked.days, comparison),
+        h('figure', { class: 'row-picture' },
+          h('figcaption', {}, `Your row on page ${state.row.page}, as printed`),
+          picture(state.pictures.name, `The name on the row: ${state.row.name}`),
+          state.pictures.weeks.map((canvas, i) => picture(canvas, `Week ${i + 1} of your row, as printed`))))),
     questionList(checked.questions, 'Check before saving', (id, value) => set({ answers: { ...state.answers, [id]: value }, calendarAnswers: {} })),
     comparison && questionList(comparison.questions, 'Your calendar is different', (id, value) => set({ calendarAnswers: { ...state.calendarAnswers, [id]: value } })),
-    fortnight(checked.days, comparison),
+    shiftList(checked, comparison),
     footnotes(checked),
     saveBar(checked, comparison),
   ];
@@ -193,27 +206,42 @@ function questionList(questions, heading, onAnswer) {
 
 const STATES = { new: 'To add', update: 'To change', remove: 'To remove', same: 'In calendar', left: 'Left as is', ask: 'Check' };
 
-// One line for each date, with a bar from midnight to midnight. A night shift carries over
-// onto the next line, the way it does in real life.
-function fortnight(days, comparison) {
-  return h('section', { class: 'fortnight', 'aria-labelledby': 'shifts-title' },
-    h('h2', { id: 'shifts-title' }, 'What I read'),
-    h('div', { class: 'scale', 'aria-hidden': 'true' }, h('span', {}, 'midnight'), h('span', {}, 'midday'), h('span', {}, 'midnight')),
-    h('ol', {}, days.map((day, i) => {
-      const before = days[i - 1];
+const inDoubt = (day, comparison) => day.kind === 'unknown' || comparison?.states.get(day.date) === 'ask';
+
+// Every date with its code from the roster underneath, laid out like the printed row so the
+// two can be compared. Codes that aren't put in the calendar have no sticker.
+function calendar(days, comparison) {
+  const weeks = [];
+  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+  return h('table', { class: 'calendar', 'aria-labelledby': 'roster-title' },
+    h('thead', {}, h('tr', {}, weeks[0].map(day => h('th', { scope: 'col' }, dayName(day.date))))),
+    h('tbody', {}, weeks.map(week => h('tr', {}, week.map(day => h('td', { class: inDoubt(day, comparison) ? `${day.kind} doubt` : day.kind, 'data-cell': day.date },
+      h('span', { class: 'date' }, String(Number(day.date.slice(8)))),
+      day.kind !== 'none' && sticker(stickerFor(day)),
+      day.title && h('span', { class: 'hidden-text' }, `${day.title}, printed as `),
+      day.code && h('span', { class: 'code' }, day.code)))))));
+}
+
+// What goes in the calendar, and anything that's in doubt
+function shiftList(checked, comparison) {
+  const shown = checked.days.filter(day => day.kind !== 'none' || comparison?.states.has(day.date));
+  const ready = checked.ready && (!comparison || comparison.ready);
+  const heading = !ready ? 'What I read' : comparison && !comparison.actions.length ? 'Already in your calendar' : 'Ready to save';
+  return shown.length > 0 && h('section', { 'aria-labelledby': 'shifts-title' },
+    h('h2', { id: 'shifts-title' }, heading),
+    h('ul', { class: 'shifts card' }, shown.map(day => {
       const note = comparison?.states.get(day.date);
-      const times = day.kind === 'shift' ? `${clockTime(TIMES[day.shift].start)} to ${clockTime(TIMES[day.shift].end)}` : day.kind === 'allDay' ? 'All day' : '';
-      const what = day.title ?? (day.kind === 'unknown' ? 'Not sure' : day.code ? 'Left out' : '');
-      return h('li', { class: `${day.kind}${note === 'ask' ? ' unknown' : ''}`, 'data-date': day.date },
-        h('span', { class: 'date' }, dayAndDate(day.date)),
-        h('span', { class: 'bar', 'aria-hidden': 'true' },
-          before?.kind === 'shift' && before.shift === 'night' && h('i', { class: 'night morning' }),
-          day.kind === 'shift' && h('i', { class: day.shift }),
-          day.kind === 'allDay' && h('i', { class: 'leave' })),
-        h('span', { class: 'what' }, what && h('b', {}, what), times && ` ${times}`),
-        day.code && h('span', { class: 'code' }, h('span', { class: 'hidden-text' }, 'on the roster: '), day.code),
-        note && h('span', { class: 'note' }, STATES[note]));
+      return shiftLine(day, STATES[note], inDoubt(day, comparison));
     })));
+}
+
+function shiftLine(day, note, doubt) {
+  const times = day.kind === 'shift' ? `${clockTime(TIMES[day.shift].start)} to ${clockTime(TIMES[day.shift].end)}` : day.kind === 'allDay' ? 'All day' : '';
+  const what = day.title ?? (day.kind === 'unknown' ? `Not sure what ${day.code} is` : 'Not on this roster');
+  return h('li', { class: doubt && 'doubt', 'data-date': day.date },
+    sticker(doubt ? 'unknown' : stickerFor(day)),
+    h('span', { class: 'what' }, h('b', {}, what), times && h('span', { class: 'times' }, times)),
+    h('span', { class: 'when' }, h('b', {}, dayAndDate(day.date)), note && h('span', { class: 'note' }, note)));
 }
 
 function footnotes({ leftOut, notes }) {
@@ -247,20 +275,25 @@ function saveBar(checked, comparison) {
 function resultScreen() {
   const { actions, missing } = state.result;
   const good = actions.filter(a => !missing.includes(a));
-  const items = list => h('ul', { class: 'saved' }, list.map(a => h('li', {}, a.how === 'delete' ? `Removed: ${a.title}` : a.title)));
+  const { days } = currentReview();
+  const items = list => h('ul', { class: 'saved' }, list.map(a => h('li', {}, a.title)));
+  const done = list => h('ul', { class: 'saved shifts card' }, list.map(a => (a.how === 'delete'
+    ? h('li', {}, `Removed: ${a.title}`)
+    : shiftLine(days.find(day => eventId(day.date) === a.id)))));
   if (missing.length) {
     return [h('section', { class: 'result' },
       h('div', { class: 'problem', id: 'problem', tabindex: '-1' },
         h('h2', {}, `${count(missing.length, 'thing')} didn’t save`),
         h('p', {}, 'I read your calendar back and these don’t match the roster:'), items(missing)),
-      good.length > 0 && [h('p', {}, 'These are fine:'), items(good)],
+      good.length > 0 && [h('p', {}, 'These are fine:'), done(good)],
       problemBox(),
       h('button', { class: 'main', type: 'button', disabled: Boolean(state.busy), onclick: tryAgain }, state.busy || 'Try those again'))];
   }
   return [h('section', { class: 'result' },
-    h('h2', {}, 'Saved and checked'),
+    h('span', { class: 'big-cat', 'aria-hidden': 'true' }),
+    h('h2', { tabindex: '-1' }, 'Saved and checked'),
     h('p', {}, `I read “${state.calendar.name}” back and it matches the roster. Shifts have a reminder ${REMINDER} minutes before.`),
-    items(good),
+    done(good),
     h('p', { class: 'hint' }, 'If you swap a shift, change it in Google Calendar. The app won’t undo it without asking.'),
     h('button', { type: 'button', onclick: startAgain }, 'Do another roster'))];
 }

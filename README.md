@@ -6,7 +6,7 @@
 A web page that finds one person's shifts in a ward roster PDF, checks them, and puts them
 in their Google Calendar. If it isn't sure about something, it asks instead of guessing.
 
-![The printed row with an unknown code flagged, the fortnight, and the saved shifts, from a made-up roster](docs/images/screens.png)
+![A fortnight with cat stickers and one unknown code flagged in yellow, the shifts ready to save, and the saved shifts, from a made-up roster](docs/images/screens.png)
 
 ## Why
 
@@ -18,7 +18,7 @@ is the checking.
 ## How it works
 
 1. **Choose the PDF.** It's read in the browser and isn't uploaded.
-2. **Compare.** The page shows the row as printed, with what it read underneath.
+2. **Compare.** The page shows what it read as a calendar, with the printed row underneath.
 3. **Answer anything in yellow.** Nothing can be saved until every question has an answer.
 4. **Connect Google Calendar.** The shifts are compared with what's already there.
 5. **Save.** Then the calendar is read back, and only what's really in it counts as saved.
@@ -53,6 +53,7 @@ What has to be right, or answered, before anything is saved:
 | `app/js/core/` | The rules: reading the table, the codes, the checks, comparing calendars. No screen code, so they're tested in plain Node |
 | `app/js/services/` | Opening the PDF, and Google's sign-in and calendar |
 | `app/js/ui/` | The page |
+| `app/art/` | The cat: awake for days, asleep for nights, in sunglasses for leave |
 | `scripts/` | Local server, copying the PDF reader into place, screenshots |
 | `tests/` | Unit tests, browser tests against a fake Google, and a maker of made-up rosters |
 
@@ -65,12 +66,13 @@ git clone https://github.com/AndrewM8520/roster-logger.git
 cd roster-logger
 npm ci
 npm start              # http://localhost:8080
-npm run check          # lint and 30 unit tests, a few seconds
-npm run test:browser   # 18 tests in Chrome, under a minute
+npm run check          # lint and 31 unit tests, a few seconds
+npm run test:browser   # 21 tests in Chrome, under a minute
 ```
 
-Without a Google project it reads and checks rosters but can't save them. Setting that up,
-and putting it online, are in [docs/setup.md](docs/setup.md).
+It reads and checks rosters straight away. To save them you need your own Google client ID,
+because mine only works for the people I've added. Making one, and putting the page online,
+are in [docs/setup.md](docs/setup.md).
 
 What each code means is in `app/js/core/codes.js`, and it only fits this ward's roster. For
 another one, start there and with the column names in `app/js/core/roster.js`.
@@ -118,5 +120,6 @@ that it should ask whenever it's unsure, and what the app should and shouldn't d
 ## Licence
 
 MIT. See [LICENSE](LICENSE). `npm run build` copies in [pdf.js](https://github.com/mozilla/pdf.js)
-(Apache 2.0) and the [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/)
-typeface (SIL Open Font License), with their licences.
+(Apache 2.0) and the [Mali](https://fonts.google.com/specimen/Mali) and
+[Nunito](https://fonts.google.com/specimen/Nunito) typefaces (SIL Open Font License), with
+their licences.

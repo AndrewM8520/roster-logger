@@ -25,7 +25,8 @@
     "playwright-core": "^1.66.1"
   },
   "dependencies": {
-    "@fontsource/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource/mali": "^6.0.0",
+    "@fontsource/nunito": "^6.0.0",
     "pdfjs-dist": "^6.5.438"
   }
 }

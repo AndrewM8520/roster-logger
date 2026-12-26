@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 134">
+  <g fill="#fff" transform="translate(30 26) rotate(20) scale(0.9)">
+  <ellipse cx="0" cy="4" rx="6.5" ry="5.2"/>
+  <circle cx="-7" cy="-3.5" r="2.5"/>
+  <circle cx="-2.5" cy="-7" r="2.6"/>
+  <circle cx="2.5" cy="-7" r="2.6"/>
+  <circle cx="7" cy="-3.5" r="2.5"/>
+  </g>
+  <g fill="#fff" transform="translate(76 18) rotate(40) scale(0.9)">
+  <ellipse cx="0" cy="4" rx="6.5" ry="5.2"/>
+  <circle cx="-7" cy="-3.5" r="2.5"/>
+  <circle cx="-2.5" cy="-7" r="2.6"/>
+  <circle cx="2.5" cy="-7" r="2.6"/>
+  <circle cx="7" cy="-3.5" r="2.5"/>
+  </g>
+  <g fill="#fff" transform="translate(150 24) rotate(70) scale(0.9)">
+  <ellipse cx="0" cy="4" rx="6.5" ry="5.2"/>
+  <circle cx="-7" cy="-3.5" r="2.5"/>
+  <circle cx="-2.5" cy="-7" r="2.6"/>
+  <circle cx="2.5" cy="-7" r="2.6"/>
+  <circle cx="7" cy="-3.5" r="2.5"/>
+  </g>
+  <g fill="#fff" transform="translate(204 44) rotate(100) scale(0.9)">
+  <ellipse cx="0" cy="4" rx="6.5" ry="5.2"/>
+  <circle cx="-7" cy="-3.5" r="2.5"/>
+  <circle cx="-2.5" cy="-7" r="2.6"/>
+  <circle cx="2.5" cy="-7" r="2.6"/>
+  <circle cx="7" cy="-3.5" r="2.5"/>
+  </g>
+  <g fill="#fff" transform="translate(180 104) rotate(60) scale(0.9)">
+  <ellipse cx="0" cy="4" rx="6.5" ry="5.2"/>
+  <circle cx="-7" cy="-3.5" r="2.5"/>
+  <circle cx="-2.5" cy="-7" r="2.6"/>
+  <circle cx="2.5" cy="-7" r="2.6"/>
+  <circle cx="7" cy="-3.5" r="2.5"/>
+  </g>
+</svg>

@@ -30,7 +30,8 @@ This tells Google which site is asking. It's free, and there's no secret key to 
 6. Clients, Create client, **Web application**. Under Authorised JavaScript origins add your
    site's address with no slash at the end, and `http://localhost:8080` to try it on your own
    computer.
-7. Copy the client ID into `app/js/config.js`, then push.
+7. Copy the client ID into `app/js/config.js`, then push. Google also offers a client secret.
+   The app doesn't use it, so leave it there and don't put it in the repository.
 
 The client ID isn't a secret. It's visible in every Google sign-in, and only works from the
 addresses in step 6.

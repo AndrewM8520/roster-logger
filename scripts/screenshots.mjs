@@ -18,15 +18,15 @@ const shoot = async act => {
 const scrollTo = (page, selector) => page.locator(selector).first().evaluate(e => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 16));
 
 const phones = await Promise.all([
-  shoot(({ page }) => scrollTo(page, '#roster-title')),
-  shoot(async ({ page, pick }) => { await pick('code-', 'ICU Night'); await scrollTo(page, '.fortnight'); }),
+  shoot(() => {}),
+  shoot(async ({ page, pick }) => { await pick('code-', 'ICU Night'); await scrollTo(page, '#shifts-title'); }),
   shoot(async ({ page, pick, connect, save }) => { await pick('code-', 'ICU Night'); await connect(); await save(); await page.evaluate(() => window.scrollTo(0, 0)); }),
 ]);
 
 const { page: sheet } = await browser.open({ viewport: { width: 1280, height: 924 }, deviceScaleFactor: 1.5 });
 await sheet.goto('about:blank');
 await sheet.setContent(`<style>
-  body { margin: 0; height: 924px; display: flex; gap: 32px; align-items: center; justify-content: center; background: #c9d5cd; }
+  body { margin: 0; height: 924px; display: flex; gap: 32px; align-items: center; justify-content: center; background: #8fc9b6; }
   img { width: ${PHONE.width}px; border-radius: 32px; }
 </style>${phones.map(src => `<img src="data:image/png;base64,${src}">`).join('')}`);
 await mkdir(`${root}docs/images`, { recursive: true });

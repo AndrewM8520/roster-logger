@@ -13,7 +13,7 @@ test('a roster goes from PDF to calendar, and is read back', async () => {
   const { page, google, problems, choose, connect, save, day } = await browser.open();
   await page.fill('#location', 'Ward 1');
   await choose();
-  assert.match(await day('2027-01-22'), /Fri 22 Jan HDU Day 7 am to 7:30 pm .*D\^/);
+  assert.match(await day('2027-01-22'), /HDU Day 7 am to 7:30 pm Fri 22 Jan/);
   assert.match(await day('2027-01-28'), /HDU Night 7 pm to 7:30 am/);
   assert.equal(google.requests.length, 0);
   await connect();
@@ -61,12 +61,12 @@ test('two rosters in one visit go into the same calendar', async () => {
   await choose(); await connect(); await save();
   await page.click('text=Do another roster');
   await choose({ first: '2027-02-01' });
-  assert.match(await page.innerText('.fortnight'), /Fri 5 Feb/);
+  assert.match(await page.innerText('.shifts'), /Fri 5 Feb/);
   await connect(); await save();
   await page.click('text=Do another roster');
   await choose({ first: '2027-02-01' });
   await choose({ first: '2027-02-15' });   // changing her mind about which file
-  assert.match(await page.innerText('h2'), /Mon 15 Feb to Sun 28 Feb/);
+  assert.match(await page.innerText('h2'), /15 to 28 February/);
   assert.equal(google.events().length, 12);
   assert.equal(google.calendars.length, 2);
   assert.deepEqual(problems, []);
@@ -76,6 +76,7 @@ test('a location typed last still goes on the shifts, and is found again from th
   const google = fakeGoogle();
   const { page, choose, connect, save } = await browser.open({ google });
   await choose();
+  await page.click('#change');
   await page.fill('#location', 'Ward 1');
   await connect(); await save();
   assert.ok(google.events().every(e => e.location === 'Ward 1'));

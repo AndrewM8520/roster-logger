@@ -5,20 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roster to calendar</title>
   <meta name="description" content="Reads a roster PDF on your device, checks it, and puts your shifts in Google Calendar.">
-  <!-- Only Google can be contacted, so a roster can't be sent anywhere else even by mistake -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' blob: data:; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <!-- Only Google can be contacted, so a roster can't be sent anywhere else even by mistake.
+       The sha256 entries are Netlify's "Powered by" badge, which its free plan adds. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; style-src 'self' https://accounts.google.com/gsi/style 'sha256-3y5TlF5zG6/2W5bLJcFMMnGWSDYZMPAJMXGh07elcnY=' 'sha256-88QphsXJQwxKP9xXR175ZSMzpaq6Swzj9u3QQ+G2Wig='; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' blob: data:; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#17602a">
+  <meta name="theme-color" content="#b9e2d3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#24443d" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
-  <link rel="preload" href="vendor/atkinson-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/mali-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/nunito-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script type="module" src="js/ui/main.js"></script>
 </head>
 <body>
   <header>
-    <h1>Roster to calendar</h1>
+    <div><h1>Roster to<br> calendar</h1></div>
   </header>
   <main id="app">
     <noscript><p>This page needs JavaScript to read the roster.</p></noscript>

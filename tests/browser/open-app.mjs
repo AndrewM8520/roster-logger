@@ -26,14 +26,20 @@ export async function startBrowser() {
       return {
         page, google, problems, contacted,
         async choose({ name = ME, cells, mine, change, first, pdf } = {}) {
+          if (await page.isVisible('#change')) await page.click('#change');
           if (name !== null) await page.fill('#name', name);
           const buffer = pdf ?? toPdf(rosterPages({ staff: sampleStaff(cells, mine), change, first }));
           await page.setInputFiles('#file', { name: 'roster.pdf', mimeType: 'application/pdf', buffer });
-          await page.waitForSelector('.file:not(.waiting)');
+          await page.waitForSelector('#app[data-busy=""]');
         },
         async connect() { await page.click('#go'); await page.waitForSelector('#go:has-text("Save to calendar"), .save:has-text("nothing to add"), .problem'); },
         async save() { await page.click('#go'); await page.waitForSelector('.result, .problem'); },
         day: date => page.locator(`li[data-date="${date}"]`).innerText().then(t => t.replace(/\s+/g, ' ')),
+        // The fortnight as shown: date, sticker and printed code
+        cells: () => page.$$eval('.calendar td', list => list.map(td => {
+          const text = selector => td.querySelector(selector)?.textContent ?? '';
+          return `${td.dataset.cell.slice(8)} ${td.querySelector('.sticker')?.classList[1] ?? '-'} ${text('.code')}`.trim();
+        })),
         pick: (question, option) => page.locator(`[data-question^="${question}"]`).getByLabel(option).check(),
         goOff: () => page.isDisabled('#go'),
       };

@@ -14,4 +14,11 @@ export function isoDate(year, month, day) {
 export const addDays = (iso, days) => new Date(utc(iso).getTime() + days * DAY).toISOString().slice(0, 10);
 export const weekday = iso => WEEKDAYS[utc(iso).getUTCDay()];
 export const shortDate = iso => `${utc(iso).getUTCDate()} ${capital(MONTHS[utc(iso).getUTCMonth()])}`;
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// '18 to 31 January', or '28 December to 10 January'
+export function dateRange(from, to) {
+  const [a, b] = [from, to].map(iso => ({ day: utc(iso).getUTCDate(), month: LONG_MONTHS[utc(iso).getUTCMonth()] }));
+  return `${a.day}${a.month === b.month ? '' : ` ${a.month}`} to ${b.day} ${b.month}`;
+}
+export const dayName = iso => capital(weekday(iso));
 export const dayAndDate = iso => `${capital(weekday(iso))} ${shortDate(iso)}`;

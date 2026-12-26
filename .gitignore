@@ -7,7 +7,9 @@ app/vendor/
 private/
 *.pdf
 
-# Secrets. The app has none: people sign in with Google in the browser
+# Secrets. The app has none: people sign in with Google in the browser. Google offers a file
+# with a client secret in it when a client ID is made, and the app doesn't need it
+client_secret*.json
 .env
 .env.*
 
