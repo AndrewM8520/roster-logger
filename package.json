@@ -1,0 +1,31 @@
+{
+  "name": "roster-logger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reads a shift roster PDF in the browser, checks it, and puts one person's shifts in their Google Calendar",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/vendor.mjs",
+    "start": "npm run build && node scripts/serve.mjs",
+    "lint": "eslint .",
+    "test": "node --test \"tests/unit/*.test.mjs\"",
+    "test:browser": "npm run build && node --test --test-concurrency=3 \"tests/browser/*.test.mjs\"",
+    "check": "npm run lint && npm test",
+    "screenshots": "npm run build && node scripts/screenshots.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "axe-core": "^4.14.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "playwright-core": "^1.66.1"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible-next": "^6.0.0",
+    "pdfjs-dist": "^6.5.438"
+  }
+}

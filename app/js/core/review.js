@@ -1,0 +1,137 @@
+// Works out what each day on one row means, and what has to be asked before any of it can
+// go in a calendar. Called again after every answer, so there's no half-answered state.
+import { addDays, dayAndDate, shortDate } from './dates.js';
+import { readCode, shiftTitle } from './codes.js';
+
+const CHOICES = {
+  'icu-day': { kind: 'shift', unit: 'ICU', shift: 'day' },
+  'icu-night': { kind: 'shift', unit: 'ICU', shift: 'night' },
+  'hdu-day': { kind: 'shift', unit: 'HDU', shift: 'day' },
+  'hdu-night': { kind: 'shift', unit: 'HDU', shift: 'night' },
+  none: { kind: 'none' },
+};
+const CODE_OPTIONS = [
+  ...Object.entries(CHOICES).filter(([, c]) => c.kind === 'shift').map(([value, c]) => ({ value, label: shiftTitle(c.unit, c.shift) })),
+  { value: 'none', label: 'Leave it out' },
+];
+const CHECKED = [{ value: 'checked', label: 'I’ve checked it against the roster' }];
+
+const sums = lists => lists.reduce((totals, hours) => [...new Set(totals.flatMap(t => hours.map(h => t + h)))], [0]);
+const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+
+export function review(roster, row, answers = {}, today = roster.dates[0]) {
+  const questions = [];
+  const notes = [];
+  const ask = question => {
+    const answer = question.options.some(o => o.value === answers[question.id]) ? answers[question.id] : null;
+    questions.push({ ...question, answer });
+    return answer;
+  };
+
+  const read = row.cells.map(cell => (cell.text ? readCode(cell.text) : { kind: 'none', hours: [0] }));
+  const known = sums(read.filter(Boolean).map(meaning => meaning.hours));
+  const unknown = read.filter(meaning => !meaning).length;
+
+  const days = roster.dates.map((date, i) => {
+    const code = row.cells[i].text;
+    if (read[i]) return { date, code, ...read[i] };
+    const left = row.hours === null ? null : row.hours - known[0];
+    const hint = unknown === 1 && known.length === 1 && left >= 0 && left <= 12
+      ? ` Your printed total of ${row.hours} hours counts it as ${left}.` : '';
+    const answer = ask({
+      id: `code-${date}`, date, options: CODE_OPTIONS,
+      title: `“${code}” on ${dayAndDate(date)}`,
+      text: `I don’t know this abbreviation, so check the roster and choose what it is.${hint}`,
+    });
+    if (!answer) return { date, code, kind: 'unknown' };
+    const choice = CHOICES[answer];
+    return { date, code, ...choice, ...(choice.kind === 'shift' && { title: shiftTitle(choice.unit, choice.shift) }) };
+  });
+
+  row.cells.forEach((cell, i) => {
+    if (cell.offCentre) {
+      ask({
+        id: `place-${roster.dates[i]}`, date: roster.dates[i], options: CHECKED,
+        title: `“${cell.text}” isn’t squarely under one date`,
+        text: `I’ve read it as ${dayAndDate(roster.dates[i])}. Check that’s the right day.`,
+      });
+    }
+  });
+  if (row.strays.length) {
+    ask({
+      id: 'strays', options: CHECKED, title: `There’s something extra by your row: ${list(row.strays.map(s => `“${s}”`))}`,
+      text: 'It isn’t under a date, so I haven’t used it.',
+    });
+  }
+
+  if (row.hours === null) {
+    ask({ id: 'hours', options: CHECKED, title: 'There’s no total for your hours', text: 'I normally add your shifts up and compare. Check each one yourself this time.' });
+  } else if (!days.some(day => day.kind === 'unknown')) {
+    // An answered code counts as the shift it was said to be. One that was left out could have
+    // been worth anything up to a shift, so the total only has to be within reach.
+    const answered = days.filter((_, i) => !read[i]);
+    const total = known[0] + 12 * answered.filter(day => day.kind === 'shift').length;
+    const slack = 12 * answered.filter(day => day.kind === 'none').length;
+    const adds = known.some(sum => {
+      const over = row.hours - (sum - known[0] + total);
+      return over >= 0 && over <= slack;
+    });
+    if (!adds) {
+      ask({
+        id: 'hours', options: CHECKED, title: `Your hours don’t add up: ${total}, but the roster says ${row.hours}`,
+        text: 'Either I’ve misread a day or the roster has a mistake in it. Check each day.',
+      });
+    }
+  }
+
+  const wrong = roster.totals ? wrongTotals(roster) : [];
+  if (wrong.length) {
+    ask({
+      id: 'totals', options: CHECKED, title: `The staff numbers don’t match on ${list(wrong.map(w => shortDate(w.date)))}`,
+      text: `${wrong.map(w => `On ${shortDate(w.date)} the roster says ${w.printed} ${w.shift} shifts and I count ${w.counted}.`).join(' ')} It may be the roster’s mistake, but check your own days.`,
+    });
+  }
+  if (!roster.totals) notes.push('This roster has no staff numbers at the top, so I couldn’t use them as a second check.');
+  if (roster.skippedPages.length) {
+    ask({
+      id: 'pages', options: CHECKED, title: `I couldn’t read page ${list(roster.skippedPages.map(String))}`,
+      text: 'It has no dates along the top. Check there’s nothing on it for you.',
+    });
+  }
+
+  days.forEach((day, i) => {
+    const next = days[i + 1];
+    if (day.kind === 'shift' && day.shift === 'night' && next?.kind === 'shift' && next.shift === 'day') {
+      ask({
+        id: `clash-${day.date}-${day.code}-${next.code}`, date: next.date, options: CHECKED,
+        title: `A day shift straight after a night shift`,
+        text: `The night on ${dayAndDate(day.date)} ends at 7:30 am on ${dayAndDate(next.date)}, and that day shift starts at 7 am.`,
+      });
+    }
+  });
+
+  if (row.beside) notes.push(`“${row.beside}” is written beside your name.`);
+  if (addDays(roster.dates.at(-1), 1) < today) notes.push(`This roster finished on ${dayAndDate(roster.dates.at(-1))}.`);
+
+  const leftOut = new Map();
+  for (const day of days) {
+    if (day.kind === 'none' && day.code) leftOut.set(day.code, [...(leftOut.get(day.code) ?? []), day.date]);
+  }
+  return {
+    days, questions, notes,
+    leftOut: [...leftOut].map(([code, dates]) => ({ code, dates })),
+    ready: questions.every(q => q.answer),
+  };
+}
+
+// Counts everyone's shifts and compares them with the numbers at the top of the roster. If a
+// column had been read as the wrong date, this would show it. The senior staff on the page
+// with the numbers aren't part of them.
+export function wrongTotals({ dates, rows, totals }) {
+  const staff = rows.filter(row => row.page !== totals.page);
+  return dates.flatMap((date, i) => ['day', 'night'].flatMap(shift => {
+    const counted = staff.filter(row => row.cells[i].text && readCode(row.cells[i].text)?.shift === shift).length;
+    const printed = totals[shift][i];
+    return counted === printed ? [] : [{ date, shift, printed, counted }];
+  }));
+}
