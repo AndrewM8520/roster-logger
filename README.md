@@ -1,0 +1,122 @@
+# roster-logger
+
+[![CI](https://github.com/AndrewM8520/roster-logger/actions/workflows/ci.yml/badge.svg)](https://github.com/AndrewM8520/roster-logger/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
+A web page that finds one person's shifts in a ward roster PDF, checks them, and puts them
+in their Google Calendar. If it isn't sure about something, it asks instead of guessing.
+
+![The printed row with an unknown code flagged, the fortnight, and the saved shifts, from a made-up roster](docs/images/screens.png)
+
+## Why
+
+Someone in my family does shift work. Each fortnight's roster is a PDF table of everyone on
+the ward, and they were finding their row and copying it into a calendar by hand. A wrong
+shift in the calendar is worse than none, because it gets trusted. So most of this project
+is the checking.
+
+## How it works
+
+1. **Choose the PDF.** It's read in the browser and isn't uploaded.
+2. **Compare.** The page shows the row as printed, with what it read underneath.
+3. **Answer anything in yellow.** Nothing can be saved until every question has an answer.
+4. **Connect Google Calendar.** The shifts are compared with what's already there.
+5. **Save.** Then the calendar is read back, and only what's really in it counts as saved.
+
+```mermaid
+flowchart LR
+    P[Roster PDF] --> R[Rows and dates<br/>by position]
+    R --> C{Checks}
+    C -->|not sure| Q[Ask]
+    Q --> C
+    C -->|all clear| M[Compare with<br/>the calendar]
+    M --> S[Save]
+    S --> G[(Google Calendar)]
+    G -->|read back| V[Does it match?]
+```
+
+What has to be right, or answered, before anything is saved:
+
+| Check | What it catches |
+|---|---|
+| The weekdays fit the dates in only one year | A header read wrongly, or a date missing |
+| The name matches exactly one row | Someone with a similar name |
+| Every code is one it knows | New abbreviations, typos, two codes in one box |
+| Every code sits squarely under a date | A shift read as the day before or after |
+| The hours add up to the row's printed total | A shift missed or misread |
+| Everyone's shifts add up to the roster's own staff numbers for each day | A whole column out of place |
+| No day shift straight after a night | Two shifts that overlap |
+| Nothing in the calendar is different, deleted or in the way | Swaps that were made by hand |
+
+| Folder | What's in it |
+|---|---|
+| `app/js/core/` | The rules: reading the table, the codes, the checks, comparing calendars. No screen code, so they're tested in plain Node |
+| `app/js/services/` | Opening the PDF, and Google's sign-in and calendar |
+| `app/js/ui/` | The page |
+| `scripts/` | Local server, copying the PDF reader into place, screenshots |
+| `tests/` | Unit tests, browser tests against a fake Google, and a maker of made-up rosters |
+
+## Getting started
+
+You need Node 24, and Chrome for the browser tests.
+
+```bash
+git clone https://github.com/AndrewM8520/roster-logger.git
+cd roster-logger
+npm ci
+npm start              # http://localhost:8080
+npm run check          # lint and 30 unit tests, a few seconds
+npm run test:browser   # 18 tests in Chrome, under a minute
+```
+
+Without a Google project it reads and checks rosters but can't save them. Setting that up,
+and putting it online, are in [docs/setup.md](docs/setup.md).
+
+What each code means is in `app/js/core/codes.js`, and it only fits this ward's roster. For
+another one, start there and with the column names in `app/js/core/roster.js`.
+
+## Design decisions
+
+**No AI.** The first plan was to have Claude read the roster. But these PDFs are exported from
+Excel, so the text and its exact position are already in the file. Reading those gives the
+same answer every time, costs nothing, and means the roster doesn't have to be sent anywhere.
+
+**The roster stays on the device.** It lists everyone's shifts and leave, not only one
+person's. There's no server of mine for it to go to, and the page's security policy only
+lets it contact Google. A test checks that nothing but the person's own shifts is sent.
+
+**The roster's own totals are the second opinion.** It prints each person's hours and how
+many day and night staff each date has. Adding those up again is a check that doesn't
+depend on the reading being right. On three real rosters, all 84 daily totals matched.
+
+**One event for each date, with a fixed id.** Google won't accept the same id twice, so
+pressing save again, or losing the connection halfway, can't make a double.
+
+**Swaps made by hand win.** People swap shifts after the roster is out and fix the calendar
+themselves. So a shift that has been moved or deleted is asked about, never put back quietly.
+
+**It has its own calendar.** The app makes one called "Work shifts" and Google only lets it
+change that one. It also asks to see the list of calendars, so that it can find its own again
+and not make a second. Access lasts an hour and isn't stored.
+
+## Limitations and next steps
+
+- It has saved to a fake Google Calendar in the tests, but not to a real one yet.
+- It hasn't been tried on a real iPhone. It's been tested in Chrome at iPhone size.
+- It can't see colours or crossed-out text, only the letters. That's one reason for showing the
+  printed row next to what it read.
+- Scans and photos don't work, because there's no text in them.
+- It can only see overlaps in its own calendar, not in the person's other ones.
+- Shift times are the same every time: 7 am to 7:30 pm, and 7 pm to 7:30 am, Sydney time.
+
+## How I built it
+
+Claude (through Claude Code) wrote the code and the tests and looked up how Google's calendar
+works. The family member said what each code means and what belongs in the calendar. I decided
+that it should ask whenever it's unsure, and what the app should and shouldn't do.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). `npm run build` copies in [pdf.js](https://github.com/mozilla/pdf.js)
+(Apache 2.0) and the [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/)
+typeface (SIL Open Font License), with their licences.
