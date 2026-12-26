@@ -3,18 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Roster to calendar</title>
-  <meta name="description" content="Reads a roster PDF on your device, checks it, and puts your shifts in Google Calendar.">
+  <title>Roster Logger</title>
+  <meta name="description" content="Roster Logger reads a ward roster PDF on your device, checks it with you, and puts your shifts in your own Google Calendar.">
   <!-- Only Google can be contacted, so a roster can't be sent anywhere else even by mistake.
        The sha256 entry is Netlify's "Powered by" badge, which its free plan can add. The badge writes
        the screen size into its own styles, so no fixed hash fits them. When they're blocked it falls
        open over the buttons. That's why inline styles are allowed; scripts still aren't. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline'; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' blob: data:; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="robots" content="noindex">
+  <!-- Shows Google that this site belongs to the owner of the sign-in project. It isn't a secret.
+       A copy of this site needs its own: see docs/setup.md. -->
+  <meta name="google-site-verification" content="XXOfbRnj98FTmQMcc8OSmBMJlux7cSd5md5pDuWAV14">
   <meta name="theme-color" content="#7a1f3d" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#5e1830" media="(prefers-color-scheme: dark)">
   <meta name="format-detection" content="telephone=no">
-  <meta name="apple-mobile-web-app-title" content="Roster">
+  <meta name="apple-mobile-web-app-title" content="Roster Logger">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="preload" href="vendor/mali-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,13 +28,19 @@
 </head>
 <body>
   <header>
-    <div><h1>Roster to<br> calendar</h1></div>
+    <div><h1>Roster<br> Logger</h1></div>
   </header>
   <main id="app">
     <noscript><p>This page needs JavaScript to read the roster.</p></noscript>
   </main>
   <footer>
-    <p>Roster to calendar finds your shifts in your ward’s roster PDF, checks them with you, and puts them in your Google Calendar.</p>
+    <!-- In the page itself, not added by a script, because Google checks that the home page says this.
+         The name has to be the same as the app name in Google Auth Platform, Branding. -->
+    <section class="about">
+      <h2>What Roster Logger does</h2>
+      <p>Roster Logger is for people whose ward roster comes as a PDF. It finds your shifts in the roster, checks them with you, and puts them in your own Google Calendar, so you don’t have to copy them in by hand.</p>
+      <p>It asks to connect to Google Calendar for that and nothing else. It makes a calendar called “Work shifts”, adds your shifts to it, and finds it again in your list of calendars the next time. It can’t see what’s on your other calendars, and it doesn’t use AI.</p>
+    </section>
     <p><a href="privacy.html" target="_blank" rel="noopener">Privacy and terms</a></p>
   </footer>
   <p id="status" class="hidden-text" role="status"></p>

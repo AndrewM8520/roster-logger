@@ -51,7 +51,8 @@ main { display: grid; gap: 1.5rem; padding-block: 2rem; }
 /* The space at the bottom is for Netlify's badge, which sits over that corner of the page */
 footer, .words { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 footer { color: var(--soft); font-size: .9375rem; }
-footer p { margin: 0; }
+/* Once a roster is open, this would only be in the way */
+.open .about { display: none; }
 footer a { display: inline-block; padding: .75rem 0; }
 a { color: var(--accent); }
 .words ul { margin: 0 0 .75rem; padding-left: 1.25rem; }

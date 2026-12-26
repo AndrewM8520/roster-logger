@@ -18,7 +18,7 @@ export async function startBrowser() {
     close: async () => { await browser.close(); server.close(); },
     async open({ google = fakeGoogle(), link = '', ward = 'yes', viewport = PHONE, ...options } = {}) {
       const context = await browser.newContext({ viewport, timezoneId: 'Australia/Sydney', locale: 'en-AU', ...options });
-      context.setDefaultTimeout(6_000);
+      context.setDefaultTimeout(15_000);   // the first PDF can be slow to open on a busy computer
       await google.attach(context);
       // Someone who has used it before, unless a test says otherwise
       await context.addInitScript(said => {

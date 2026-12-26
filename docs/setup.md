@@ -60,8 +60,16 @@ after seven days. To open it to anyone with a Google account:
 
 If Google counts either permission as sensitive, people still see the unverified warning, and
 only 100 new people can ever sign in until Google has verified the app. Data Access shows how
-each one is counted. To verify it, Google also wants proof that the site is yours, through
-Search Console.
+each one is counted.
+
+When Google checks the branding, it looks for three things:
+
+- **The site is yours.** In [Search Console](https://search.google.com/search-console), signed in
+  as an owner of the Google project, add your site as a **URL prefix**. Choose **HTML tag**, put
+  the tag in the `<head>` of `app/index.html`, deploy, then press Verify. Leave the tag there.
+  Google says to wait 24 hours before asking it to check again.
+- **The names match.** The app name in Branding has to be the one at the top of the home page.
+- **The home page says what the app is for,** in the page itself and not only after signing in.
 
 ## The first time
 

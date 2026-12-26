@@ -146,9 +146,13 @@ test('someone new says whether the shift times are theirs, and can’t save if t
   assert.equal(await page.locator('.question').count(), 0);
 });
 
-test('the page says what it does and links to its privacy page', async () => {
+test('the page says what it does and links to its privacy page, even to a checker that runs no scripts', async () => {
+  const [home, privacy] = await Promise.all(['', 'privacy.html'].map(path => fetch(browser.url + path).then(r => r.text())));
+  const text = html => html.replace(/<!--[\s\S]*?-->|<[^>]+>/g, '').replace(/\s+/g, ' ');
+  for (const html of [home, privacy]) assert.equal(text(html.match(/<h1>.*<\/h1>/)[0]), 'Roster Logger');
+  assert.match(text(home), /Roster Logger is for people whose ward roster comes as a PDF\..*puts them in your own Google Calendar/);
+
   const { page, problems } = await browser.open();
-  assert.match(await page.innerText('footer'), /puts them in your Google Calendar/);
   await page.goto(new URL(await page.getAttribute('footer a', 'href'), browser.url).href);
   assert.match(await page.innerText('main'), /Your roster stays on your device/);
   assert.equal(await page.locator('#terms').count(), 1);
