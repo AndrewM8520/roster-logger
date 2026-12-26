@@ -1,0 +1,42 @@
+// Starts the app in the Chrome that's already installed, on a fixed day
+import { chromium } from 'playwright-core';
+import { serve } from '../../scripts/serve.mjs';
+import { fakeGoogle } from './fake-google.mjs';
+import { ME, rosterPages, sampleStaff, toPdf } from '../make-roster.mjs';
+
+export async function startBrowser() {
+  const [server, browser] = await Promise.all([serve(), chromium.launch({ channel: 'chrome' })]);
+  return {
+    url: server.url,
+    closePages: () => Promise.all(browser.contexts().map(c => c.close())),
+    close: async () => { await browser.close(); server.close(); },
+    async open({ google = fakeGoogle(), viewport = { width: 390, height: 844 }, ...options } = {}) {
+      const context = await browser.newContext({ viewport, timezoneId: 'Australia/Sydney', locale: 'en-AU', ...options });
+      context.setDefaultTimeout(6_000);
+      await google.attach(context);
+      const page = await context.newPage();
+      const problems = [];
+      const contacted = [];
+      page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
+      page.on('pageerror', e => problems.push(String(e)));
+      page.on('request', r => contacted.push({ url: r.url(), body: r.postData() ?? '' }));
+      await page.clock.install({ time: new Date('2026-12-26T17:30:00+11:00') });
+      await page.goto(server.url);
+      await page.waitForSelector('#file', { state: 'attached' });
+      return {
+        page, google, problems, contacted,
+        async choose({ name = ME, cells, mine, change, first, pdf } = {}) {
+          if (name !== null) await page.fill('#name', name);
+          const buffer = pdf ?? toPdf(rosterPages({ staff: sampleStaff(cells, mine), change, first }));
+          await page.setInputFiles('#file', { name: 'roster.pdf', mimeType: 'application/pdf', buffer });
+          await page.waitForSelector('.file:not(.waiting)');
+        },
+        async connect() { await page.click('#go'); await page.waitForSelector('#go:has-text("Save to calendar"), .save:has-text("nothing to add"), .problem'); },
+        async save() { await page.click('#go'); await page.waitForSelector('.result, .problem'); },
+        day: date => page.locator(`li[data-date="${date}"]`).innerText().then(t => t.replace(/\s+/g, ' ')),
+        pick: (question, option) => page.locator(`[data-question^="${question}"]`).getByLabel(option).check(),
+        goOff: () => page.isDisabled('#go'),
+      };
+    },
+  };
+}

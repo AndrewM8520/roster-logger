@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roster to calendar</title>
+  <meta name="description" content="Reads a roster PDF on your device, checks it, and puts your shifts in Google Calendar.">
+  <!-- Only Google can be contacted, so a roster can't be sent anywhere else even by mistake -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' blob: data:; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#17602a">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preload" href="vendor/atkinson-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <script type="module" src="js/ui/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Roster to calendar</h1>
+  </header>
+  <main id="app">
+    <noscript><p>This page needs JavaScript to read the roster.</p></noscript>
+  </main>
+  <p id="status" class="hidden-text" role="status"></p>
+</body>
+</html>
