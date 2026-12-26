@@ -1,7 +1,7 @@
 // Works out what each day on one row means, and what has to be asked before any of it can
 // go in a calendar. Called again after every answer, so there's no half-answered state.
-import { addDays, dayAndDate, shortDate } from './dates.js';
-import { readCode, shiftTitle } from './codes.js';
+import { addDays, clockTime, dayAndDate, shortDate } from './dates.js';
+import { TIMES, readCode, shiftTimes, shiftTitle } from './codes.js';
 
 const CHOICES = {
   'icu-day': { kind: 'shift', unit: 'ICU', shift: 'day' },
@@ -14,12 +14,16 @@ const CODE_OPTIONS = [
   ...Object.entries(CHOICES).filter(([, c]) => c.kind === 'shift').map(([value, c]) => ({ value, label: shiftTitle(c.unit, c.shift) })),
   { value: 'none', label: 'Leave it out' },
 ];
+// The codes and times came from one ward. Another ward's D could start at a different time and
+// still add up to the same hours, so nothing else here would notice.
+const WARD = [{ value: 'yes', label: 'Yes, they’re right' }, { value: 'no', label: 'No, mine are different' }];
 const CHECKED = [{ value: 'checked', label: 'I’ve checked it against the roster' }];
 
 const sums = lists => lists.reduce((totals, hours) => [...new Set(totals.flatMap(t => hours.map(h => t + h)))], [0]);
 const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
-export function review(roster, row, answers = {}, today = roster.dates[0]) {
+// newPerson: nobody has said yet, on this device, that the shift times are right for them
+export function review(roster, row, answers = {}, today = roster.dates[0], newPerson = false) {
   const questions = [];
   const notes = [];
   const ask = question => {
@@ -27,6 +31,11 @@ export function review(roster, row, answers = {}, today = roster.dates[0]) {
     questions.push({ ...question, answer });
     return answer;
   };
+
+  const ward = newPerson ? ask({
+    id: 'ward', options: WARD, title: 'Are these your shift times?',
+    text: `D is ${shiftTimes('day')}, N is ${shiftTimes('night')}, and ^ means HDU instead of ICU. They’re from one ward, and yours could be different.`,
+  }) : 'yes';
 
   const read = row.cells.map(cell => (cell.text ? readCode(cell.text) : { kind: 'none', hours: [0] }));
   const known = sums(read.filter(Boolean).map(meaning => meaning.hours));
@@ -105,7 +114,7 @@ export function review(roster, row, answers = {}, today = roster.dates[0]) {
       ask({
         id: `clash-${day.date}-${day.code}-${next.code}`, date: next.date, options: CHECKED,
         title: `A day shift straight after a night shift`,
-        text: `The night on ${dayAndDate(day.date)} ends at 7:30 am on ${dayAndDate(next.date)}, and that day shift starts at 7 am.`,
+        text: `The night on ${dayAndDate(day.date)} ends at ${clockTime(TIMES.night.end)} on ${dayAndDate(next.date)}, and that day shift starts at ${clockTime(TIMES.day.start)}.`,
       });
     }
   });
@@ -120,7 +129,8 @@ export function review(roster, row, answers = {}, today = roster.dates[0]) {
   return {
     days, questions, notes,
     leftOut: [...leftOut].map(([code, dates]) => ({ code, dates })),
-    ready: questions.every(q => q.answer),
+    otherWard: ward === 'no',
+    ready: ward === 'yes' && questions.every(q => q.answer),
   };
 }
 

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy and terms: Roster to calendar</title>
+  <meta name="description" content="What Roster to calendar does with your roster, your details and your Google Calendar.">
+  <!-- Nothing here needs a script. The one allowed is Netlify's badge: see index.html. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#7a1f3d" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#5e1830" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="open">
+  <header>
+    <div><h1>Roster to calendar</h1></div>
+  </header>
+  <main class="words">
+    <section>
+      <h2>Privacy</h2>
+      <p>Your roster stays on your device. The app puts your shifts in your own Google Calendar and nowhere else. The person who runs it never receives your roster, your name or anything from your calendar.</p>
+      <p><a href="./">Back to the app</a></p>
+    </section>
+    <section>
+      <h2>Your roster</h2>
+      <p>The PDF is opened by your browser, on your device. It isn’t uploaded, and the page forgets it when you close or reload it.</p>
+    </section>
+    <section>
+      <h2>What’s kept on your device</h2>
+      <p>Your name as the roster prints it, where you work, and whether the app’s shift times are right for you, so you don’t have to enter them again. Clearing this website’s data in your browser removes them.</p>
+      <p>If you use a personal link that fills in your details, they’re in the link itself. Browsers don’t send that part of a link to the website, but anyone you give the link to can read it.</p>
+    </section>
+    <section>
+      <h2>What it uses from Google</h2>
+      <p>Nothing, until you press Connect Google Calendar. Google then asks you to allow two things:</p>
+      <ul>
+        <li><b>Making calendars, and changing the events on them.</b> This only covers calendars the app made. It makes one called “Work shifts”, reads what’s on it, and adds, changes or removes shifts when you press Save. Each one has the shift’s name, times and roster code, a reminder if it isn’t leave, and your workplace if you gave it.</li>
+        <li><b>Seeing the list of your calendars.</b> This is how it finds “Work shifts” again next time. The list has the names and descriptions of your other calendars, but not what’s on them.</li>
+      </ul>
+      <p>This goes straight between your browser and Google. The app has no server or database, so nothing from your Google account is stored by it or sent to anyone else. It isn’t sold, used for ads or used to train AI. Google’s permission is only held while the page is open, and lasts about an hour.</p>
+      <p>The app follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
+    </section>
+    <section>
+      <h2>Other companies</h2>
+      <p>The page is hosted by Netlify, which may show its badge in the corner, and it loads Google’s sign-in code when it opens. Like any website, that gives them technical details such as your IP address and type of browser. See <a href="https://www.netlify.com/privacy/">Netlify’s privacy policy</a> and <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.</p>
+    </section>
+    <section>
+      <h2>Deleting everything</h2>
+      <ul>
+        <li>Delete the “Work shifts” calendar in Google Calendar’s settings.</li>
+        <li>Remove the app’s access in <a href="https://myaccount.google.com/connections">your Google account</a>.</li>
+        <li>Clear this website’s data in your browser.</li>
+      </ul>
+    </section>
+    <section id="terms">
+      <h2>Terms</h2>
+      <p>The app is free and comes as it is, with no guarantee that it’s right. Compare your shifts with the roster before you rely on them. Only use a roster you’re allowed to have.</p>
+      <p>It isn’t made by, or connected with, any hospital or Google. The code is public, under the MIT licence.</p>
+    </section>
+    <section>
+      <h2>Questions</h2>
+      <p>Google’s permission window shows an email address for questions about the app. You can also <a href="https://github.com/AndrewM8520/roster-logger/issues">ask on GitHub</a>, but that’s public, so never post a roster or anyone’s name there.</p>
+      <p class="hint">Last updated 26 December 2026. Any change to what the app does with your information will be written here first.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -35,5 +35,8 @@ test('no accessibility problems in light or dark, on a small phone or a laptop',
     await scan('ready to save');
     await save();
     await scan('saved');
+    await page.goto(`${browser.url}privacy.html`);
+    await page.evaluate(axe);
+    await scan('privacy');
   }));
 });

@@ -16,10 +16,14 @@ export async function startBrowser() {
     url: server.url,
     closePages: () => Promise.all(browser.contexts().map(c => c.close())),
     close: async () => { await browser.close(); server.close(); },
-    async open({ google = fakeGoogle(), link = '', viewport = PHONE, ...options } = {}) {
+    async open({ google = fakeGoogle(), link = '', ward = 'yes', viewport = PHONE, ...options } = {}) {
       const context = await browser.newContext({ viewport, timezoneId: 'Australia/Sydney', locale: 'en-AU', ...options });
       context.setDefaultTimeout(6_000);
       await google.attach(context);
+      // Someone who has used it before, unless a test says otherwise
+      await context.addInitScript(said => {
+        try { if (said && !localStorage.getItem('roster-logger')) localStorage.setItem('roster-logger', JSON.stringify({ ward: said })); } catch { /* about:blank has no storage */ }
+      }, ward);
       const page = await context.newPage();
       const problems = [];
       const contacted = [];

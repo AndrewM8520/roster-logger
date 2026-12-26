@@ -11,8 +11,9 @@
   --page: #fbf4f5; --card: #fff; --ink: #3b1f29; --soft: #73545e; --line: #f0dfe3; --off: #f1e5e8;
   --band: #7a1f3d; --on-band: #fff; --paws: .13; --button: #7a1f3d; --on-button: #fff; --accent: #7a1f3d; --mark: #ffe83d; --on-mark: #33262a;
   --day: #ffe8c7; --night: #dcdff3; --leave: #c9ecf0;
-  --round: 1.5rem;
+  --round: 1.5rem; --side: 1.25rem;
 }
+@media (max-width: 24rem) { :root { --side: 1rem; } }
 @media (prefers-color-scheme: dark) {
   :root {
     --page: #1c1115; --card: #2a1a20; --ink: #f7e9ed; --soft: #c9adb6; --line: #47303a; --off: #3a262e;
@@ -45,13 +46,16 @@ h1 { font-size: 1.875rem; line-height: 1.1; margin: 0; }
 .open h1 { font-size: 1.375rem; }
 .open h1 br { display: none; }
 
+main, footer { max-width: 34rem; margin: 0 auto; padding-inline: max(var(--side), env(safe-area-inset-left)) max(var(--side), env(safe-area-inset-right)); }
+main { display: grid; gap: 1.5rem; padding-block: 2rem; }
 /* The space at the bottom is for Netlify's badge, which sits over that corner of the page */
-main {
-  --side: 1.25rem;
-  max-width: 34rem; margin: 0 auto; display: grid; gap: 1.5rem;
-  padding: 2rem max(var(--side), env(safe-area-inset-right)) calc(8rem + env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left));
-}
-@media (max-width: 24rem) { main { --side: 1rem; } }
+footer, .words { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+footer { color: var(--soft); font-size: .9375rem; }
+footer p { margin: 0; }
+footer a { display: inline-block; padding: .75rem 0; }
+a { color: var(--accent); }
+.words ul { margin: 0 0 .75rem; padding-left: 1.25rem; }
+.words li + li { margin-top: .5rem; }
 main > * { min-width: 0; }
 .card { background: var(--card); border-radius: var(--round); }
 

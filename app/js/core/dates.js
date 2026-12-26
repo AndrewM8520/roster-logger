@@ -15,6 +15,11 @@ export const addDays = (iso, days) => new Date(utc(iso).getTime() + days * DAY).
 export const weekday = iso => WEEKDAYS[utc(iso).getUTCDay()];
 export const shortDate = iso => `${utc(iso).getUTCDate()} ${capital(MONTHS[utc(iso).getUTCMonth()])}`;
 const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// '19:30' is '7:30 pm'
+export function clockTime(time) {
+  const [hour, minute] = time.split(':').map(Number);
+  return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour < 12 ? 'am' : 'pm'}`;
+}
 // '18 to 31 January', or '28 December to 10 January'
 export function dateRange(from, to) {
   const [a, b] = [from, to].map(iso => ({ day: utc(iso).getUTCDate(), month: LONG_MONTHS[utc(iso).getUTCMonth()] }));

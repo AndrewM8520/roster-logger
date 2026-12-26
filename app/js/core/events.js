@@ -1,7 +1,7 @@
 // Calendar events: what a day turns into, how it compares with what's already in the
 // calendar, and whether what was saved is what was meant.
 import { TIMES } from './codes.js';
-import { addDays, dayAndDate } from './dates.js';
+import { addDays, clockTime, dayAndDate } from './dates.js';
 
 export const TIMEZONE = 'Australia/Sydney';
 export const REMINDER = 30;   // minutes
@@ -41,10 +41,7 @@ const same = (a, b) => a.summary === b.summary && clock(a.start) === clock(b.sta
 export function describe(event) {
   if (!event.start) return event.summary ?? 'an event';
   const start = clock(event.start);
-  const time = text => {
-    const [h, m] = text.slice(11).split(':').map(Number);
-    return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
-  };
+  const time = text => clockTime(text.slice(11));
   const when = event.start.date ? 'all day' : `${time(start)} to ${time(clock(event.end))}`;
   return `${event.summary || 'Untitled'}, ${dayAndDate(start.slice(0, 10))}, ${when}`;
 }

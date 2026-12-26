@@ -6,10 +6,10 @@ import { review, wrongTotals } from '../../app/js/core/review.js';
 import { ME, cellsFrom, rosterPages, sampleStaff } from '../make-roster.mjs';
 
 const TODAY = '2026-12-26';
-function check(cells, { mine, change, answers } = {}) {
+function check(cells, { mine, change, answers, newPerson } = {}) {
   const staff = sampleStaff(cells && cellsFrom(cells), mine);
   const roster = readRoster(rosterPages({ staff, change }), TODAY);
-  return review(roster, findRow(roster, ME).row, answers, TODAY);
+  return review(roster, findRow(roster, ME).row, answers, TODAY, newPerson);
 }
 const titles = result => result.days.filter(d => d.title).map(d => `${d.date.slice(5)} ${d.title}`);
 const ids = result => result.questions.map(q => q.id);
@@ -24,6 +24,14 @@ test('^ is HDU, no ^ is ICU, and a requested shift is a normal shift', () => {
   assert.equal(says('NR^'), 'HDU Night requested');
   assert.equal(says('AL'), 'Annual leave');
   assert.equal(says('ADO'), 'ADO');
+});
+
+test('someone new can’t save until they say the shift times are theirs', () => {
+  const ward = answer => { const { questions, ready, otherWard } = check(undefined, { newPerson: true, answers: { ward: answer } }); return [questions.length, ready, otherWard]; };
+  assert.deepEqual(ward(''), [1, false, false]);
+  assert.deepEqual(ward('no'), [1, false, true]);
+  assert.deepEqual(ward('yes'), [1, true, false]);
+  assert.equal(check().ready, true);
 });
 
 test('anything else is unknown, even when it’s close', () => {

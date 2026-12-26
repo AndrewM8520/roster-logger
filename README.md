@@ -39,6 +39,7 @@ What has to be right, or answered, before anything is saved:
 
 | Check | What it catches |
 |---|---|
+| Someone new says the shift times are theirs | A ward where D or N means different hours |
 | The weekdays fit the dates in only one year | A header read wrongly, or a date missing |
 | The name matches exactly one row | Someone with a similar name |
 | Every code is one it knows | New abbreviations, typos, two codes in one box |
@@ -66,15 +67,15 @@ git clone https://github.com/AndrewM8520/roster-logger.git
 cd roster-logger
 npm ci
 npm start              # http://localhost:8080
-npm run check          # lint and 31 unit tests, a few seconds
-npm run test:browser   # 25 tests in Chrome, about a minute
+npm run check          # lint and 33 unit tests, a few seconds
+npm run test:browser   # 27 tests in Chrome, about a minute
 ```
 
 The browser tests also run in WebKit, Safari's engine, because every browser on an iPhone uses
 it. Get it with `npx playwright-core install webkit`, then set `BROWSER=webkit`.
 
 It reads and checks rosters straight away. To save them you need your own Google client ID,
-because mine only works for the people I've added. Making one, and putting the page online,
+because mine only works on my site. Making one, and putting the page online,
 are in [docs/setup.md](docs/setup.md).
 
 What each code means is in `app/js/core/codes.js`, and it only fits this ward's roster. For
@@ -110,7 +111,7 @@ and not make a second. Access lasts an hour and isn't stored.
 
 ## Limitations and next steps
 
-- It has saved to a fake Google Calendar in the tests, but not to a real one yet.
+- It knows one ward's codes and shift times. People on other wards are told it can't save theirs yet.
 - It hasn't been tried on a real iPhone. It's been tested in Safari's engine at iPhone mini size,
   which is close but not the same.
 - It can't see colours or crossed-out text, only the letters. That's one reason for showing the

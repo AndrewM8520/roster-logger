@@ -1,6 +1,8 @@
 // What the codes on the roster mean. Anything that isn't listed here is never guessed:
 // the app asks about it, and nothing can be saved until it's answered.
 
+import { clockTime } from './dates.js';
+
 export const TIMES = {
   day: { start: '07:00', end: '19:30' },
   night: { start: '19:00', end: '07:30', endsNextDay: true },
@@ -24,6 +26,8 @@ const CODES = {
   EH4STUDY: { kind: 'none', hours: [0] },
 };
 
+// '7 am to 7:30 pm'
+export const shiftTimes = shift => `${clockTime(TIMES[shift].start)} to ${clockTime(TIMES[shift].end)}`;
 export const shiftTitle = (unit, shift) => `${unit} ${shift === 'day' ? 'Day' : 'Night'}`;
 
 // null if the code isn't known

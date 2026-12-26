@@ -1,7 +1,7 @@
 import { findRow, readRoster, RosterError } from '../core/roster.js';
 import { review } from '../core/review.js';
 import { compare, eventId, plan, verify, REMINDER } from '../core/events.js';
-import { TIMES } from '../core/codes.js';
+import { shiftTimes } from '../core/codes.js';
 import { dateRange, dayAndDate, dayName, shortDate } from '../core/dates.js';
 import { openPdf } from '../services/pdf.js';
 import * as google from '../services/google.js';
@@ -12,6 +12,7 @@ const app = document.getElementById('app');
 const status = document.getElementById('status');
 
 const settings = loadSettings();
+const newPerson = settings.ward !== 'yes';   // decided once, so the question doesn't vanish as it's answered
 const fresh = () => ({
   busy: '', problem: '', suggestions: [], changing: false,
   fileName: '', pages: null, pdf: null, roster: null, row: null, pictures: null, answers: {},
@@ -23,10 +24,6 @@ function today() {
   const now = new Date();
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 }
-const clockTime = text => {
-  const [hour, minute] = text.split(':').map(Number);
-  return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''} ${hour < 12 ? 'am' : 'pm'}`;
-};
 const say = words => {
   status.textContent = words;
   const button = document.getElementById('go');
@@ -128,7 +125,7 @@ const startAgain = () => { state.pdf?.close(); state = fresh(); render(); window
 
 // ------------------------------------------------------------------------------- screens
 
-const currentReview = () => review(state.roster, state.row, state.answers, today());
+const currentReview = () => review(state.roster, state.row, { ...state.answers, ward: settings.ward }, today(), newPerson);
 const currentComparison = days => compare(plan(days, settings.location.trim()), state.existing, state.roster.dates, state.calendarAnswers);
 
 function render() {
@@ -177,7 +174,7 @@ function startForm() {
 }
 
 function reviewScreen() {
-  const checked = review(state.roster, state.row, state.answers, today());
+  const checked = currentReview();
   const comparison = checked.ready && state.existing ? currentComparison(checked.days) : null;
   const { dates } = state.roster;
   const left = [...checked.questions, ...(comparison?.questions ?? [])].filter(q => !q.answer).length;
@@ -191,7 +188,10 @@ function reviewScreen() {
           h('figcaption', {}, `Your row on page ${state.row.page}, as printed`),
           picture(state.pictures.name, `The name on the row: ${state.row.name}`),
           state.pictures.weeks.map((canvas, i) => picture(canvas, `Week ${i + 1} of your row, as printed`))))),
-    questionList(checked.questions, 'Check before saving', (id, value) => set({ answers: { ...state.answers, [id]: value }, calendarAnswers: {} })),
+    questionList(checked.questions, 'Check before saving', (id, value) => {
+      if (id === 'ward') { settings.ward = value; saveSettings(settings); }
+      set({ answers: { ...state.answers, [id]: value }, calendarAnswers: {} });
+    }),
     comparison && questionList(comparison.questions, 'Your calendar is different', (id, value) => set({ calendarAnswers: { ...state.calendarAnswers, [id]: value } })),
     shiftList(checked, comparison),
     footnotes(checked),
@@ -264,7 +264,7 @@ function shiftList(checked, comparison) {
 }
 
 function shiftLine(day, note, doubt) {
-  const times = day.kind === 'shift' ? `${clockTime(TIMES[day.shift].start)} to ${clockTime(TIMES[day.shift].end)}` : day.kind === 'allDay' ? 'All day' : '';
+  const times = day.kind === 'shift' ? shiftTimes(day.shift) : day.kind === 'allDay' ? 'All day' : '';
   const what = day.title ?? (day.kind === 'unknown' ? `Not sure what ${day.code} is` : 'Not on this roster');
   return h('li', { class: doubt && 'doubt', 'data-date': day.date },
     sticker(doubt ? 'unknown' : stickerFor(day)),
@@ -284,7 +284,8 @@ function saveBar(checked, comparison, left) {
   const button = (label, onclick, off) => h('button', { id: 'go', class: 'main', type: 'button', disabled: Boolean(off || state.busy), onclick }, state.busy || label);
 
   let content;
-  if (!checked.ready) content = [withJump('Answer everything marked in yellow first.', left), button('Connect Google Calendar', null, true)];
+  if (checked.otherWard) content = [h('p', {}, 'The app only knows one ward’s shifts so far, so it can’t save yours. Ask whoever shared it with you to add your ward.'), button('Connect Google Calendar', null, true)];
+  else if (!checked.ready) content = [withJump('Answer everything marked in yellow first.', left), button('Connect Google Calendar', null, true)];
   else if (!google.isSetUp()) content = [h('p', {}, 'Google Calendar isn’t set up for this site yet, so shifts can be checked but not saved.')];
   else if (!comparison) content = [h('p', {}, `${summary(checked.days)}. Nothing is saved until the next step.`), button('Connect Google Calendar', connect)];
   else if (!comparison.ready) content = [withJump('Answer the questions about your calendar first.', left), button('Save to calendar', null, true)];

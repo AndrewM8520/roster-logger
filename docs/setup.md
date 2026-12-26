@@ -39,6 +39,30 @@ This tells Google which site is asking. It's free, and there's no secret key to 
 The client ID isn't a secret. It's visible in every Google sign-in, and only works from the
 addresses in step 6.
 
+## Let other people sign in
+
+On Testing, only the test users you've added can sign in, and Google asks each of them again
+after seven days. To open it to anyone with a Google account:
+
+1. Read `app/privacy.html` and change anything that isn't true for your copy. It speaks for you,
+   and the last section links to this repository.
+2. Google Auth Platform, Branding. Use your own site's address in each of these:
+
+   | Field | Address |
+   |---|---|
+   | Home page | `https://your-site.netlify.app/` |
+   | Privacy policy | `https://your-site.netlify.app/privacy.html` |
+   | Terms of service | `https://your-site.netlify.app/privacy.html#terms` |
+   | Authorised domain | `your-site.netlify.app` |
+
+   Leave the logo empty, because adding one means going through Google's review.
+3. Audience, Publish app.
+
+If Google counts either permission as sensitive, people still see the unverified warning, and
+only 100 new people can ever sign in until Google has verified the app. Data Access shows how
+each one is counted. To verify it, Google also wants proof that the site is yours, through
+Search Console.
+
 ## The first time
 
 Google says it hasn't verified the app, because the app is private and hasn't been through

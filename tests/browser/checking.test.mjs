@@ -128,6 +128,33 @@ test('a personal link fills in the details, and they’re never sent anywhere', 
   assert.equal(await page.inputValue('#location'), 'Ward 3');
 });
 
+test('someone new says whether the shift times are theirs, and can’t save if they aren’t', async () => {
+  const { page, choose, pick, goOff } = await browser.open({ ward: '' });
+  await choose();
+  assert.match(await page.innerText('.question'), /Are these your shift times\?\s+D is 7 am to 7:30 pm, N is 7 pm to 7:30 am/);
+  assert.equal(await goOff(), true);
+  await pick('ward', 'mine are different');
+  assert.equal(await goOff(), true);
+  assert.match(await page.innerText('.save'), /can’t save yours/);
+  await page.reload();
+  await choose();
+  assert.equal(await goOff(), true, 'a no is remembered');
+  await pick('ward', 'they’re right');
+  assert.equal(await goOff(), false);
+  await page.reload();
+  await choose();
+  assert.equal(await page.locator('.question').count(), 0);
+});
+
+test('the page says what it does and links to its privacy page', async () => {
+  const { page, problems } = await browser.open();
+  assert.match(await page.innerText('footer'), /puts them in your Google Calendar/);
+  await page.goto(new URL(await page.getAttribute('footer a', 'href'), browser.url).href);
+  assert.match(await page.innerText('main'), /Your roster stays on your device/);
+  assert.equal(await page.locator('#terms').count(), 1);
+  assert.deepEqual(problems, []);
+});
+
 test('what’s left to check is counted at the top, and one tap goes to it', async () => {
   const { page, choose, pick } = await browser.open();
   await choose({ cells: cellsFrom('D|D?| | |D|D| | | | |N|N|N| '), mine: { hours: '99' } });
