@@ -1,0 +1,27 @@
+# Packages, and the files copied out of them by `npm run build`
+node_modules/
+npm-debug.log*
+app/vendor/
+
+# Real rosters. They name everyone on them, so they never go in the repo
+private/
+*.pdf
+
+# Secrets. The app has none: people sign in with Google in the browser
+.env
+.env.*
+
+# Netlify's local folder
+.netlify/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# AI tool config
+CLAUDE.md
+.claude/
+.agents/
