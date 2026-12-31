@@ -29,7 +29,7 @@ const say = words => {
 };
 
 function set(change) {
-  state = { ...state, ...change };
+  Object.assign(state, change);   // the same object, so work that's under way isn't left holding an old one
   render();
 }
 
@@ -50,6 +50,7 @@ async function during(busy, work) {
 // ------------------------------------------------------------------ what the buttons do
 
 const chooseFile = file => during('Reading the roster', async () => {
+  const { name } = settings;
   state.pdf?.close();
   state = { ...fresh(), busy: state.busy };
   const { openPdf } = await reading;
@@ -57,7 +58,8 @@ const chooseFile = file => during('Reading the roster', async () => {
   state.pdf = pdf;
   state.fileName = file.name;
   state.roster = readRoster(pdf.pages, rightNow().date);
-  await useName();
+  // If the name is still being typed, looking now would use half of it. There's a button for when it's done.
+  if (settings.name === name || document.activeElement?.id !== 'name') await useName();
 });
 
 async function useName() {
@@ -81,6 +83,7 @@ const connect = () => lookAfter(google.signIn());
 const tryAgain = () => lookAfter();
 
 const save = () => {
+  if (state.busy) return undefined;
   const { days } = currentReview();
   const { actions, ready } = currentComparison(days);
   if (!ready || !actions.length) return undefined;
@@ -90,9 +93,10 @@ const save = () => {
       await google.save(state.calendar, actions, done => say(`Saving ${done} of ${actions.length}`));
       say('Checking your calendar');
       const missing = await readBack(actions);
-      Object.assign(state, { result: { actions, missing } });
+      Object.assign(state, { result: { actions, missing, days } });
     } catch (error) {
-      if (!google.signedIn()) state.existing = null;   // so the button offers to connect again
+      // So the button offers to connect again, which looks for the calendar before making one
+      if (!google.signedIn() || !state.calendar) state.existing = null;
       throw error;
     }
   }).then(() => { if (state.result) window.scrollTo(0, 0); });
@@ -148,7 +152,7 @@ function startForm() {
     h('p', { class: 'hint', id: `${key}-hint` }, hint));
 
   return h('section', { id: 'details', class: 'start card', 'aria-label': 'Your roster', tabindex: '-1' },
-    field('name', 'Your name on the roster', 'Surname, then initial, like WATTLE K.', { onchange: () => { if (state.roster) tryName(); } }),
+    field('name', 'Your name on the roster', 'Surname, then initial, like WATTLE K.', { disabled: state.busy === 'Finding your row', onchange: () => { if (state.roster) tryName(); } }),
     field('location', 'Where you work', 'Optional. It goes on each shift.', { autocapitalize: 'words', onchange: () => saveSettings(settings) }),
     h('label', { class: `file${state.busy ? ' waiting' : ''}${state.row ? ' again' : ''}` },
       h('input', { id: 'file', type: 'file', accept: 'application/pdf,.pdf', disabled: Boolean(state.busy), onchange: event => { const [file] = event.target.files; if (file) chooseFile(file); } }),
@@ -156,6 +160,7 @@ function startForm() {
     state.fileName && h('p', { class: 'hint' }, state.fileName),
     state.changing && h('button', { type: 'button', onclick: () => set({ changing: false }) }, 'Done'),
     !state.row && problemBox(),
+    state.roster && !state.row && !state.problem && !state.busy && h('button', { type: 'button', onclick: tryName }, 'Find my shifts'),
     !state.fileName && h('p', { class: 'hint' }, 'The roster is read on this device and isn’t uploaded. You’ll see your shifts before anything goes in your calendar.'));
 }
 
@@ -175,10 +180,11 @@ function reviewScreen() {
           picture(state.pictures.name, `The name on the row: ${state.row.name}`),
           state.pictures.weeks.map((canvas, i) => picture(canvas, `Week ${i + 1} of your row, as printed`))))),
     questionList(checked.questions, 'Check before saving', (id, value) => {
+      if (state.busy) return;
       if (id === 'ward') { settings.ward = value; saveSettings(settings); }
       set({ answers: { ...state.answers, [id]: value }, calendarAnswers: {} });
-    }),
-    comparison && questionList(comparison.questions, 'Your calendar is different', (id, value) => set({ calendarAnswers: { ...state.calendarAnswers, [id]: value } })),
+    }, { off: Boolean(state.busy) }),
+    comparison && questionList(comparison.questions, 'Your calendar is different', (id, value) => { if (!state.busy) set({ calendarAnswers: { ...state.calendarAnswers, [id]: value } }); }, { off: Boolean(state.busy) }),
     shiftList(checked, comparison),
     footnotes(checked),
     saveBar(checked, comparison, left),
@@ -207,7 +213,8 @@ function saveBar(checked, comparison, left) {
   if (checked.otherWard) content = [h('p', {}, 'The app only knows one ward’s shifts so far, so it can’t save yours. Ask whoever shared it with you to add your ward.'), button('Connect Google Calendar', null, true)];
   else if (!checked.ready) content = [withJump('Answer everything marked in yellow first.', left), button('Connect Google Calendar', null, true)];
   else if (!google.isSetUp()) content = [h('p', {}, 'Google Calendar isn’t set up for this site yet, so shifts can be checked but not saved.')];
-  else if (!comparison) content = [h('p', {}, `${summary(checked.days)}. Nothing is saved until the next step.`), button('Connect Google Calendar', connect)];
+  else if (!comparison) content = [h('p', {}, `${summary(checked.days)}. Nothing is saved until the next step.`), button('Connect Google Calendar', connect),
+    h('p', { class: 'hint' }, 'Google may say it hasn’t verified this app. If it does, choose Continue, or Advanced and then Go to Roster Logger. Then tick both boxes.')];
   else if (!comparison.ready) content = [withJump('Answer the questions about your calendar first.', left), button('Save to calendar', null, true)];
   else if (!comparison.actions.length) content = [h('p', {}, 'There’s nothing to add. Your calendar already has this roster.'), h('button', { type: 'button', onclick: startAgain }, 'Do another roster')];
   else {
@@ -219,9 +226,8 @@ function saveBar(checked, comparison, left) {
 }
 
 function resultScreen() {
-  const { actions, missing } = state.result;
+  const { actions, missing, days } = state.result;   // as they were when they were sent
   const good = actions.filter(a => !missing.includes(a));
-  const { days } = currentReview();
   const items = list => h('ul', { class: 'saved' }, list.map(a => h('li', {}, a.title)));
   const done = list => h('ul', { class: 'saved shifts card' }, list.map(a => (a.how === 'delete'
     ? h('li', {}, `Removed: ${a.title}`)

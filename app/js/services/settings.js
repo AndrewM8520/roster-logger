@@ -16,6 +16,8 @@ export function loadSettings() {
   const details = new URLSearchParams(hash.slice(1));
   // A link counts the first time it's used. After that, anything changed by hand is kept.
   if (!details.has('name') || hash === saved.link) return saved;
+  // Anyone can write a link, and the workplace goes on every shift, so it can't be a web address
+  if ([...details.values()].some(text => text.length > 60 || /[:/]{2}|www\./i.test(text))) return saved;
   return { name: details.get('name'), location: details.get('work') ?? saved.location, link: hash, ward: '' };
 }
 export function saveSettings(settings) {

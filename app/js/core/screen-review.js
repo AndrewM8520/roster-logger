@@ -1,11 +1,12 @@
 // Works out the dates and shifts from what was read off a screenshot of Employee Online, and
 // what has to be asked first. The answer has the same shape as review.js, which does this for a PDF.
 // A day marked missed has something on it that wasn't read, so it can't be shown as a day off.
-import { MONTHS, addDays, clockTime, dayAndDate, isoDate, weekday } from './dates.js';
+import { MONTHS, addDays, clockTime, dayAndDate, isoDate, monthName, weekday } from './dates.js';
 import { CHECKED, asker, leftOutOf } from './questions.js';
 import { overnight, runsInto, timeRange } from './codes.js';
 import { DIFFERENT, apart, isGreen, isGrey } from './screen.js';
 import { RosterError } from './roster.js';
+import { list, slips } from './words.js';
 
 const SURE = 70;    // out of 100. Clean words come out at 80 or more
 
@@ -18,18 +19,6 @@ const CODES = {
 };
 
 export const timesKey = ({ code, times }) => `${code} ${times.start}-${times.end}`;
-const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
-
-// How many characters have to be added, taken away or changed to turn one into the other
-function slips(a, b) {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    row = next;
-  }
-  return row.at(-1);
-}
 
 export function readScreenshot({ title, numbers, cells }) {
   const roster = { dates: datesOf(title, numbers), cells: cells.map(boxes => boxes.map(readBox)) };
@@ -80,8 +69,9 @@ function readBox({ text, sure, again, paper, covered }) {
 
 const named = ({ code, times }) => (times ? `${code}, ${timeRange(times)}` : code);
 
-// seen: the shift times this person has already said are right, on this device. Two readings of a
-// blurry picture can make the same mistake, so times that are new get checked by a person.
+// seen: what this person has already said, on this device: shift times that are right, and what an
+// unknown code is. Two readings of a blurry picture can make the same mistake, so times that are
+// new get checked by a person.
 export function reviewScreenshot({ dates, cells }, answers = {}, today = dates[0], seen = []) {
   const { questions, ask } = asker(answers);
   const notes = [];
@@ -89,6 +79,17 @@ export function reviewScreenshot({ dates, cells }, answers = {}, today = dates[0
   // Asked once for each kind of thing, not once for each day
   const on = test => list(dates.filter((_, i) => cells[i].length === 1 && cells[i][0].clear && test(cells[i][0])).map(dayAndDate));
   const missed = [];
+  const remembered = new Map();
+  const LATER = { value: 'later', label: 'I’ll fill it in later' };
+  const later = { code: '', kind: 'none', missed: true };
+
+  // Some years have the same weekdays, so a misread year can fit the day numbers too
+  if (dates.at(-1) < addDays(today, -60) || dates[0] > addDays(today, 200)) {
+    ask({
+      id: `year-${dates[0]}`, title: `This is for ${monthName(dates[0])}`, options: CHECKED,
+      text: 'That’s a long way from today, so check the month and year on your screenshot.',
+    });
+  }
 
   const days = dates.map((date, i) => {
     const boxes = cells[i];
@@ -109,43 +110,48 @@ export function reviewScreenshot({ dates, cells }, answers = {}, today = dates[0
       if (answer === 'none') { missed.push(date); return { date, code: '', kind: 'none', missed: true }; }
       box = known.find(b => named(b) === answer);
     }
-    const day = { date, ...meaning(box) };
+    const day = { date, ...meaning(box, date) };
     if (day.missed) missed.push(date);
     return day;
   });
 
-  function meaning(box) {
+  function meaning(box, date) {
     const { code, times, paper } = box;
     const known = Object.hasOwn(CODES, code) ? CODES[code] : null;
     const id = `${code}-${times ? `${times.start}-${times.end}` : ''}`;
     const unknown = { code, kind: 'unknown' };
     const out = { code, kind: 'none' };
     if (!known || Boolean(times) !== (known.kind === 'shift')) {
-      const answer = ask({
-        id: `code-${id}`, title: `“${named(box)}” on ${on(b => named(b) === named(box)) || 'one day'}`,
-        text: 'I don’t know this abbreviation, so check Employee Online and choose what it is.',
-        options: [times && { value: 'shift', label: 'A shift' }, { value: 'leave', label: 'Leave, all day' }, { value: 'none', label: 'Leave it out' }].filter(Boolean),
+      // What an unknown code is only has to be said once, for that code at those times
+      const said = !known && ['shift', 'leave', 'none'].find(a => seen.includes(`code-${id}=${a}`));
+      if (said) remembered.set(`code-${id}`, `${named(box)} counts as ${{ shift: 'a shift', leave: 'leave', none: 'no shift' }[said]}, because you said so before.`);
+      const answer = said || ask({
+        id: `code-${id}`, date, remember: !known, title: `“${named(box)}” on ${on(b => named(b) === named(box)) || 'one day'}`,
+        text: known?.kind === 'shift' ? 'I can’t see when it starts and finishes, so check Employee Online.' : 'I don’t know this abbreviation, so check Employee Online and choose what it is.',
+        options: [times && { value: 'shift', label: 'A shift' }, known?.kind !== 'shift' && { value: 'leave', label: 'Leave, all day' }, { value: 'none', label: 'Not a shift' }, LATER].filter(Boolean),
       });
       if (!answer) return unknown;
+      if (answer === 'later') return later;
       if (answer === 'none') return out;
       return answer === 'leave' ? { code, kind: 'allDay', title: 'Leave' } : { code, kind: 'shift', shift: overnight(times) ? 'night' : 'day', times, title: `${code} shift` };
     }
     const day = { code, kind: known.kind, ...(known.kind === 'shift' && { shift: known.shift, times, title: known.title }) };
     if (!known.looks(paper)) {
       const answer = ask({
-        id: `colour-${id}-${paper.join('-')}`, title: `${named(box)} isn’t ${known.colour} on ${on(b => named(b) === named(box) && !known.looks(b.paper)) || 'one day'}`,
+        id: `colour-${id}-${paper.join('-')}`, date, title: `${named(box)} isn’t ${known.colour} on ${on(b => named(b) === named(box) && !known.looks(b.paper)) || 'one day'}`,
         text: 'It usually is. It could be cancelled, or not definite yet, so check it on Employee Online.',
-        options: [{ value: 'same', label: 'It’s right' }, { value: 'none', label: 'Leave it out' }],
+        options: [{ value: 'same', label: 'It’s right' }, { value: 'none', label: 'It’s not on any more' }, LATER],
       });
+      if (answer === 'later') return later;
       if (answer !== 'same') return answer ? out : unknown;
     }
     if (times && !seen.includes(timesKey(box))) {
       const answer = ask({
-        id: `times-${timesKey(box)}`, title: `${known.title}, ${timeRange(times)}`,
+        id: `times-${timesKey(box)}`, date, title: `${known.title}, ${timeRange(times)}`,
         text: `I haven’t seen these times from you before. Check them on your screenshot: ${on(b => named(b) === named(box)) || 'the day you just answered'}.`,
         options: [{ value: 'same', label: 'They’re right' }, { value: 'none', label: 'They’re wrong' }],
       });
-      if (answer === 'none') return { code: '', kind: 'none', missed: true };   // until it's answered the shift is shown, but can't be saved
+      if (answer === 'none') return later;   // until it's answered the shift is shown, but can't be saved
     }
     return day;
   }
@@ -164,5 +170,5 @@ export function reviewScreenshot({ dates, cells }, answers = {}, today = dates[0
 
   // The same question can come up on several days
   const asked = questions.filter((q, i) => questions.findIndex(other => other.id === q.id) === i);
-  return { days, questions: asked, notes, leftOut: leftOutOf(days), otherWard: false, ready: asked.every(q => q.answer) };
+  return { days, questions: asked, notes, remembered, leftOut: leftOutOf(days), otherWard: false, ready: asked.every(q => q.answer) };
 }

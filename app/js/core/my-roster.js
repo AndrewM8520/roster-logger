@@ -30,6 +30,7 @@ const same = (a, b) => a.kind === b.kind && (a.kind === 'none' || a.title === b.
 
 // Compares a new screenshot with what's saved. Rosters get reissued, so a day that came from an
 // older screenshot is changed, and listed. A day set by hand is a swap, so it's asked about.
+// A day that couldn't be read this time is a question mark, whatever was there: it may have changed.
 export function compareDays(days, saved, answers = {}) {
   const { questions, ask } = asker(answers);
   const states = new Map();
@@ -40,15 +41,14 @@ export function compareDays(days, saved, answers = {}) {
     const wanted = entryFor(day);
     const there = saved[date];
     if (!there) { changes[date] = wanted; states.set(date, 'new'); }
-    // Something that couldn't be read doesn't replace something that could
-    else if (day.missed && there.kind !== 'unknown') { states.set(date, 'left'); before.set(date, there); }
     else if (same(wanted, there)) { changes[date] = wanted; states.set(date, 'same'); }
     else if (there.byHand) {
       const answer = ask({
-        id: `mine-${date}`, date, title: `You changed ${dayAndDate(date)} to: ${dayWords(there)}`, text: `The screenshot has: ${dayWords(wanted)}.`,
-        options: [{ value: 'keep', label: 'Keep my change' }, { value: 'roster', label: 'Use the screenshot' }],
+        id: `mine-${date}`, date, title: `You changed ${dayAndDate(date)} to: ${dayWords(there)}`, text: day.missed ? 'I couldn’t read that day on this screenshot.' : `The screenshot has: ${dayWords(wanted)}.`,
+        options: [{ value: 'keep', label: 'Keep my change' }, { value: 'roster', label: day.missed ? 'Show a question mark' : 'Use the screenshot' }],
       });
-      if (answer === 'roster') { changes[date] = wanted; before.set(date, there); }
+      if (answer === 'roster') changes[date] = wanted;
+      if (answer) before.set(date, there);
       states.set(date, answer ? (answer === 'roster' ? 'update' : 'left') : 'ask');
     } else { changes[date] = wanted; states.set(date, 'update'); before.set(date, there); }
   }
@@ -69,7 +69,8 @@ export function compareDays(days, saved, answers = {}) {
 }
 
 // The shift that's on now, or the next one. missing is the first day before it that nobody has
-// said anything about, because then there could be an earlier one.
+// said anything about, because then there could be an earlier one. With no shift to come, it's only
+// missing, or null if every day up to the end is known. also is a shift that starts before it ends.
 export function nextShift(days, { date: today, time }) {
   const now = `${today} ${time}`;
   let missing = null;
@@ -79,20 +80,26 @@ export function nextShift(days, { date: today, time }) {
     if ((!day || day.kind === 'unknown') && date >= today) missing ??= date;
     if (day?.kind !== 'shift') continue;
     const { start, end } = timesOf(day);
-    if (`${overnight(day.times) ? addDays(date, 1) : date} ${end}` > now) return { date, day, on: `${date} ${start}` <= now, missing };
+    if (`${overnight(day.times) ? addDays(date, 1) : date} ${end}` > now) return { date, day, on: `${date} ${start}` <= now, missing, also: runsInto(day, days[addDays(date, 1)]) ? days[addDays(date, 1)] : null };
   }
-  return null;
+  return missing ? { missing } : null;
 }
 
-// The last date that's known about, for saying when the next screenshot is needed
-export const savedUpTo = days => Object.keys(days).filter(date => days[date].kind !== 'unknown').sort().at(-1) ?? null;
+// The last date the rosters reach, for saying when the next screenshot is needed. A day set by hand
+// months ahead doesn't count, because nobody has said anything about the days before it.
+export function savedUpTo(days) {
+  const known = date => date && days[date] && days[date].kind !== 'unknown';
+  let last = Object.keys(days).filter(date => known(date) && !days[date].byHand).sort().at(-1) ?? null;
+  while (last && known(addDays(last, 1))) last = addDays(last, 1);
+  return last;
+}
 
-// The times this person's shifts usually have, for filling in one by hand
-export function usualTimes(days, shift) {
+// The times this person's day or night shifts usually have, for filling in one by hand
+export function usualTimes(days, shift, title) {
   const found = new Map();
   for (const date of Object.keys(days).sort()) {
     const day = days[date];
-    if (day.kind === 'shift' && day.shift === shift) found.set(timeRange(day.times), { times: day.times, n: (found.get(timeRange(day.times))?.n ?? 0) + 1 });
+    if (day.kind === 'shift' && day.title === title) found.set(timeRange(day.times), { times: day.times, n: (found.get(timeRange(day.times))?.n ?? 0) + 1 });
   }
   return [...found.values()].sort((a, b) => b.n - a.n)[0]?.times ?? TIMES[shift];
 }

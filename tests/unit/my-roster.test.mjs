@@ -32,11 +32,18 @@ test('a day that was changed by hand is asked about, and kept unless they say ot
   assert.deepEqual(compareDays(read({ '2027-01-19': DAY }), { '2027-01-19': { ...DAY, code: '', byHand: true } }).changes['2027-01-19'], DAY);
 });
 
-test('a day that couldn’t be read is a question mark, and never replaces one that could', () => {
+test('a day that couldn’t be read is a question mark, even over one that could be last time', () => {
   const missed = { kind: 'none', code: '', missed: true };
   assert.deepEqual(compareDays(read({ '2027-01-18': missed }), {}).changes, { '2027-01-18': { kind: 'unknown', code: '' } });
-  const kept = compareDays(read({ '2027-01-18': missed }), { '2027-01-18': DAY });
-  assert.deepEqual([kept.changes, kept.states.get('2027-01-18')], [{}, 'left']);
+  // It could have changed, so the old shift can't stay there looking certain
+  const again = compareDays(read({ '2027-01-18': missed }), { '2027-01-18': DAY });
+  assert.deepEqual([again.changes, again.states.get('2027-01-18'), again.before.get('2027-01-18')], [{ '2027-01-18': { kind: 'unknown', code: '' } }, 'update', DAY]);
+  // One they set themselves is asked about
+  const byHand = { '2027-01-18': { ...DAY, byHand: true } };
+  const asked = compareDays(read({ '2027-01-18': missed }), byHand);
+  assert.deepEqual([asked.ready, asked.changes, asked.questions[0].options.map(o => o.label)], [false, {}, ['Keep my change', 'Show a question mark']]);
+  assert.deepEqual(compareDays(read({ '2027-01-18': missed }), byHand, { 'mine-2027-01-18': 'keep' }).changes, {});
+  assert.equal(compareDays(read({ '2027-01-18': missed }), byHand, { 'mine-2027-01-18': 'roster' }).changes['2027-01-18'].kind, 'unknown');
 });
 
 test('shifts that overlap where two rosters meet are asked about', () => {
@@ -64,7 +71,17 @@ test('the next shift is the one that hasn’t finished', () => {
 test('it says when an earlier shift could be missing', () => {
   assert.equal(nextShift({ '2027-01-18': OFF, '2027-01-21': DAY }, { date: '2027-01-18', time: '09:00' }).missing, '2027-01-19');
   assert.equal(nextShift({ '2027-01-18': OFF, '2027-01-19': { kind: 'unknown', code: '' }, '2027-01-20': DAY }, { date: '2027-01-18', time: '09:00' }).missing, '2027-01-19');
+  assert.deepEqual(nextShift({ '2027-01-18': OFF, '2027-01-20': OFF }, { date: '2027-01-18', time: '09:00' }), { missing: '2027-01-19' });   // so not "no more shifts"
   assert.equal(savedUpTo({ '2027-01-18': OFF, '2027-01-19': { kind: 'unknown', code: '' } }), '2027-01-18');
+  // A swap set by hand months ahead doesn't mean the roster goes that far
+  assert.equal(savedUpTo({ '2027-01-18': OFF, '2027-01-19': { ...DAY, byHand: true }, '2027-05-01': { ...DAY, byHand: true } }), '2027-01-19');
+  assert.equal(savedUpTo({ '2027-05-01': { ...DAY, byHand: true } }), null);
+});
+
+test('a shift that starts before this one ends is pointed out', () => {
+  const days = { '2027-01-18': NIGHT, '2027-01-19': DAY };
+  assert.equal(nextShift(days, { date: '2027-01-18', time: '20:00' }).also, DAY);
+  assert.equal(nextShift({ ...days, '2027-01-19': NIGHT }, { date: '2027-01-18', time: '20:00' }).also, null);
 });
 
 test('months start on Monday and have every day once', () => {
@@ -81,8 +98,9 @@ test('months start on Monday and have every day once', () => {
 
 test('setting a day by hand offers the times they usually do', () => {
   const short = { ...DAY, times: { start: '07:00', end: '15:30' } };
-  assert.deepEqual(usualTimes({ '2027-01-18': short, '2027-01-19': short, '2027-01-20': DAY }, 'day'), short.times);
-  assert.deepEqual(usualTimes({}, 'night'), NIGHT.times);
+  assert.deepEqual(usualTimes({ '2027-01-18': short, '2027-01-19': short, '2027-01-20': DAY }, 'day', 'Day shift'), short.times);
+  assert.deepEqual(usualTimes({ '2027-01-18': { ...short, title: 'E shift' } }, 'day', 'Day shift'), DAY.times);   // another kind of shift
+  assert.deepEqual(usualTimes({}, 'night', 'Night shift'), NIGHT.times);
   assert.equal(entryByHand({ kind: 'shift', title: 'Shift', start: '22:00', end: '06:00' }).shift, 'night');
   assert.equal(dayWords(entryFor({ date: '2027-01-18', ...DAY })), 'Day shift, 7 am to 7:30 pm');
   assert.equal(dayWords({ kind: 'none', code: 'DO' }), 'Day off');

@@ -71,8 +71,9 @@ h1 { font-size: 1.875rem; line-height: 1.1; margin: 0; }
 [data-look=leopard] body:not([data-screen=calendar]) header > div::after { width: 6.5rem; height: 6.094rem; bottom: -.61rem; }
 [data-look=leopard] body:not([data-screen=calendar]) h1 br { display: none; }
 [data-look=leopard] body:not([data-screen=calendar]) h1 { font-size: 1.375rem; }
-[data-screen=calendar] header > div { min-height: 8.375rem; height: auto; padding: 1.125rem 9.25rem 1.125rem var(--side); }
-.next { display: grid; gap: .125rem; justify-items: start; margin: 0; padding: .625rem .875rem .75rem; border: 0; border-radius: 1rem; background: #33201a; color: #fff6e9; font-size: .9375rem; line-height: 1.25; font-weight: 500; text-align: left; }
+[data-screen=calendar] header > div { min-height: 8.375rem; height: auto; padding: 1.125rem calc(min(8rem, 34vw) + 1.25rem) 1.125rem var(--side); }
+[data-look=leopard] body[data-screen=calendar] header > div::after { width: min(8rem, 34vw); height: min(7.5rem, 31.875vw); }
+.next { position: relative; z-index: 1; display: grid; gap: .125rem; justify-items: start; margin: 0; padding: .625rem .875rem .75rem; border: 0; border-radius: 1rem; background: #33201a; color: #fff6e9; font-size: .9375rem; line-height: 1.25; font-weight: 500; text-align: left; }
 .next b { font-family: Mali, Nunito, system-ui, sans-serif; font-size: 1.375rem; line-height: 1.2; }
 .next .gap { color: var(--mark); font-weight: 700; }
 
@@ -111,12 +112,12 @@ button:disabled, .file.waiting span { cursor: default; color: var(--soft); backg
 .file { position: relative; display: block; }
 .file input { position: absolute; inset: 0; width: 100%; opacity: 0; }
 .file input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
-@media (hover: hover) { button:hover:not(:disabled), .file:not(.waiting):hover span { filter: brightness(1.15); } }
+@media (hover: hover) { button:hover:not(:disabled), .file:not(.waiting):hover span { filter: brightness(1.15); } .days button:hover:not(:disabled) { filter: none; background: rgb(128 96 64 / .1); } }
 
 /* What's left to answer, with a button that goes to it. Always this tall, so the page doesn't
    jump when the last answer takes the button away */
-.jump { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3rem; margin-bottom: .625rem; }
-.jump p { margin: 0; min-width: 0; }
+.jump { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3rem; margin-bottom: .625rem; }
+.jump p { flex: 1; margin: 0; min-width: 9rem; }
 .jump button { flex: none; color: var(--on-mark); background: var(--mark); border-color: var(--mark); }
 
 .sticker { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--off) center / 86% no-repeat; }
@@ -165,9 +166,9 @@ button:disabled, .file.waiting span { cursor: default; color: var(--soft); backg
 .answered .options label:has(:checked) { box-shadow: inset 0 0 0 2px var(--accent); }
 
 .shifts, .saved { list-style: none; margin: 0; padding: .375rem 1rem; }
-.shifts li { display: flex; align-items: center; gap: .75rem; padding: .5rem 0; line-height: 1.3; }
+.shifts li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .5rem 0; line-height: 1.3; }
 .shifts li + li, .saved li + li { border-top: 1px solid var(--line); }
-.shifts .what { flex: 1; min-width: 0; }
+.shifts .what { flex: 1; min-width: 6.5rem; }
 .shifts .when { text-align: right; white-space: nowrap; }
 .times, .note { display: block; font-size: .9375rem; color: var(--soft); }
 .shifts .doubt { margin-inline: -1rem; padding-inline: 1rem; background: var(--mark); color: var(--on-mark); }
@@ -210,10 +211,11 @@ button:disabled, .file.waiting span { cursor: default; color: var(--soft); backg
 .days .date { min-width: 1.5rem; padding: .0625rem .25rem; border-radius: 1rem; }
 .days .none .date { font-weight: 500; }
 .days .now .date { background: var(--button); color: var(--on-button); font-weight: 700; }
-.days .sticker { width: 2rem; height: 2rem; margin-top: .0625rem; font-size: 1.125rem; }
+.days .sticker { width: min(2rem, 92%); height: auto; aspect-ratio: 1; margin-top: .0625rem; font-size: 1.125rem; }
 .days .at { font-size: .75rem; }
 .days .outside button { color: var(--soft); }
-.days .outside .sticker { width: 1.5rem; height: 1.5rem; margin-block: .3125rem .25rem; }
+.days .unsaid.outside button { color: var(--ink); }
+.days .outside .sticker { width: min(1.5rem, 70%); margin-block: .3125rem .25rem; }
 .days .unknown { background: var(--mark); box-shadow: none; }
 .days .unknown button { color: var(--on-mark); }
 .days .unknown .sticker { background: none; }
@@ -224,8 +226,8 @@ button:disabled, .file.waiting span { cursor: default; color: var(--soft); backg
 .key { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .5rem 1rem 0; color: var(--soft); font-size: .875rem; }
 .key .print { width: 1.25rem; height: 1.25rem; border-radius: .375rem; overflow: hidden; }
 
-.picked { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; min-height: 5.75rem; }
-.picked > div { flex: 1; min-width: 0; }
+.picked { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem; padding: 1rem; min-height: 5.75rem; }
+.picked > div { flex: 1; min-width: 8rem; }
 .picked p { margin: 0; }
 .picked h3 { margin: 0; font-size: .9375rem; font-weight: 500; line-height: 1.3; }
 .picked b { font-size: 1.125rem; }
@@ -241,20 +243,27 @@ button:disabled, .file.waiting span { cursor: default; color: var(--soft); backg
 .edit .options label { background: var(--page); }
 .edit .options label:has(:checked) { box-shadow: inset 0 0 0 2px var(--accent); }
 .edit .problem { margin: 0; }
-.both { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; align-items: center; }
+.both { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; align-items: center; }
 .both button.main { min-height: 2.75rem; padding-block: .5rem; font-size: inherit; }
 .field input[type=time] { min-height: 3rem; -webkit-appearance: none; appearance: none; }
 
 .add { display: grid; gap: .5rem; }
 .add .hint { text-align: center; }
-.add .problem, .start .problem { margin: .25rem 0; }
+.add .problem, [data-look=leopard] .start .problem { margin: .25rem 0; }
 summary { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; color: var(--accent); font-weight: 700; cursor: pointer; }
 details .hint { text-align: left; }
 .more { margin: 0; text-align: center; }
-.start > h2 { margin: 0; }
-.start .file.again span { min-height: 2.75rem; padding-block: .5rem; font-size: inherit; }
-.start p { margin: 0; }
+[data-look=leopard] .start > h2 { margin: 0; }
+[data-look=leopard] .start .file.again span { min-height: 2.75rem; padding-block: .5rem; font-size: inherit; }
+[data-look=leopard] .start p { margin: 0; }
 .install { padding: 1.25rem; }
+details.install { padding-block: .5rem; }
+.install button { margin-top: 1rem; }
+#wrong:empty { display: none; }
+[data-look=leopard] .start #wrong { margin: 0; padding: .75rem 1rem; }
+.close-up { display: block; width: 9rem; max-width: 60%; height: auto; margin-bottom: .75rem; background: #fff; border-radius: .5rem; }
+.changes .note { color: var(--ink); font-weight: 700; }
+button.link { min-height: 2.75rem; padding: 0 .25rem; border: 0; text-decoration: underline; }
 .install ol { margin: 0; padding-left: 1.375rem; }
 .install li + li { margin-top: .375rem; }
 .said { margin: 0; padding: .875rem 1rem; border-radius: 1rem; background: var(--leave); color: #173338; font-weight: 700; }

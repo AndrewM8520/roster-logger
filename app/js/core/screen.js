@@ -138,7 +138,20 @@ export function readCell(image, cell, wide) {
   const boxes = groups(cell.top, cell.bottom, y => share(cell.left, cell.right, x => inked(x, y)) > 0.7)
     .filter(([top, bottom]) => bottom - top > wide * 0.12)
     .map(([top, bottom]) => readBox(image, cell, wide, top, bottom, inked));
+  if (!boxes.length && number) boxes.push(...somethingElse(image, cell, wide, number, paper));
   return { number, boxes };
+}
+
+// Writing on a day that has no box I'd recognise, like one with a very pale colour. It can't be
+// read, but it can't be called a day off either. A holiday's name by itself doesn't count.
+function somethingElse(image, cell, wide, number, paper) {
+  let [dark, blue, top, bottom] = [0, 0, null, null];
+  for (let y = number.bottom + Math.round(wide * 0.04); y <= cell.bottom; y++) for (let x = cell.left; x <= cell.right; x++) {
+    const p = pixel(image, x, y);
+    if (isHoliday(p)) blue++;
+    else if (apart(p, paper) > 2.5 * DIFFERENT) { dark++; top ??= y; bottom = y; }
+  }
+  return dark > wide * 0.4 && dark > blue ? [{ left: cell.left, right: cell.right, top, bottom, paper, lines: [], covered: false }] : [];
 }
 
 function readBox(image, cell, wide, top, bottom, inked) {

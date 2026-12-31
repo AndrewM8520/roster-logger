@@ -3,6 +3,7 @@
 import { GOOGLE_CLIENT_ID } from '../config.js';
 import { TIMEZONE } from '../core/events.js';
 import { addDays } from '../core/dates.js';
+import { list } from '../core/words.js';
 
 const API = 'https://www.googleapis.com/calendar/v3';
 const SCOPES = [
@@ -42,8 +43,9 @@ export function signIn() {
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// Every request can safely be sent twice, because each event has a fixed id
-async function call(method, path, { query, body } = {}) {
+// Requests are sent again if there's no answer. That's safe for events, because each has a fixed
+// id. It isn't for making a calendar, so that says once.
+async function call(method, path, { query, body, once = false } = {}) {
   const url = `${API}${path}${query ? `?${new URLSearchParams(query)}` : ''}`;
   for (let attempt = 1; ; attempt++) {
     let response = null;
@@ -57,8 +59,9 @@ async function call(method, path, { query, body } = {}) {
     if (response?.status === 401) { token = null; throw new GoogleError('Google has signed you out. Connect again to carry on.'); }
 
     const reason = response ? (await response.json().catch(() => null))?.error?.errors?.[0]?.reason : null;
-    const busy = !response || response.status === 429 || response.status >= 500 || /rateLimitExceeded/i.test(reason ?? '');
-    if (!busy || attempt === TRIES) {
+    const refused = response?.status === 429 || /rateLimitExceeded/i.test(reason ?? '');   // so it wasn't done
+    const unsure = !response || response.status >= 500;
+    if (!(refused || (unsure && !once)) || attempt === TRIES) {
       const error = new GoogleError(response ? `Google Calendar refused that (${response.status}${reason ? `, ${reason}` : ''}).` : 'I can’t reach Google Calendar. Check your connection.');
       error.status = response?.status ?? 0;
       throw error;
@@ -83,23 +86,37 @@ export async function findCalendar() {
   const mine = (await listAll('/users/me/calendarList', { maxResults: 250, showHidden: true }))
     .filter(c => c.accessRole === 'owner' && c.description?.includes(MARK));
   if (mine.length > 1) {
-    throw new GoogleError(`You have ${mine.length} calendars made by this app (${mine.map(c => c.summaryOverride ?? c.summary).join(', ')}). Delete the one you don’t use in Google Calendar, then try again.`);
+    // They can have the same name, so what's on each one is how to tell them apart
+    const each = await Promise.all(mine.map(async c => {
+      const shifts = (await listAll(events(c), { singleEvents: true, maxResults: 2500 })).length;
+      return `“${c.summaryOverride ?? c.summary}” with ${shifts || 'no'} ${shifts === 1 ? 'shift' : 'shifts'}`;
+    }));
+    throw new GoogleError(`You have ${mine.length} calendars made by this app: ${list(each)}. Delete the one you don’t use in Google Calendar, then try again.`);
   }
   return mine[0] ? { id: mine[0].id, name: mine[0].summaryOverride ?? mine[0].summary, location: mine[0].location ?? '' } : null;
 }
 
 export async function makeCalendar(location) {
-  const made = await call('POST', '/calendars', {
-    body: { summary: NAME, timeZone: TIMEZONE, description: `Shifts added from the roster. ${MARK}`, ...(location && { location }) },
-  });
-  return { id: made.id, name: made.summary, location };
+  try {
+    const made = await call('POST', '/calendars', {
+      once: true, body: { summary: NAME, timeZone: TIMEZONE, description: `Shifts added from the roster. ${MARK}`, ...(location && { location }) },
+    });
+    return { id: made.id, name: made.summary, location };
+  } catch (error) {
+    if (!token || (error.status > 0 && error.status < 500)) throw error;
+    // Google could have made it and the answer got lost. Making another would mean two.
+    await pause(1500);
+    const there = await findCalendar();
+    if (there) return there;
+    throw new GoogleError('Google didn’t answer when I asked for a new calendar, so nothing has been saved. Wait a minute, then connect again.');
+  }
 }
 
 const events = calendar => `/calendars/${encodeURIComponent(calendar.id)}/events`;
 
 // Reaches well past the roster, so a shift that was moved to another week is still found
 export const listEvents = (calendar, dates) => listAll(events(calendar), {
-  timeMin: `${addDays(dates[0], -60)}T00:00:00Z`, timeMax: `${addDays(dates.at(-1), 60)}T00:00:00Z`,
+  timeMin: `${addDays(dates[0], -366)}T00:00:00Z`, timeMax: `${addDays(dates.at(-1), 366)}T00:00:00Z`,
   timeZone: TIMEZONE, singleEvents: true, showDeleted: true, maxResults: 2500,
 });
 

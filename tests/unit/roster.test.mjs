@@ -55,17 +55,28 @@ test('finds a name however it’s punctuated, and never uses a near miss', () =>
     assert.equal(found.row, undefined, name);
     assert.deepEqual(found.suggestions, [ME]);
   }
+  // A slip, half a surname, or the first name first
+  for (const name of ['WATLE K', 'WATT', 'Kim Wattle']) assert.deepEqual([findRow(roster, name).row, findRow(roster, name).suggestions], [undefined, [ME]], name);
+  assert.deepEqual(findRow(roster, 'Kim').suggestions, []);
+  assert.match(findRow(roster, 'Kim').problem, /surname first/);
   assert.match(findRow(roster, '  ').problem, /Type your name/);
 });
 
-test('won’t choose between two rows with the same name, but skips an empty one', () => {
+test('won’t choose between two rows with the same name, and says so if it skipped an empty one', () => {
   const staff = sampleStaff();
   staff[1].push({ name: 'WATTLE. K', role: 'RN', cells: MY_CELLS.map(() => '') });
-  assert.equal(findRow(read({ staff }), ME).row.page, 3);
+  const { row } = findRow(read({ staff }), ME);
+  assert.deepEqual([row.page, row.emptyTwin], [3, 2]);
   staff[1].at(-1).cells = cellsFrom('D| | | | | | | | | | | | | ');
   const found = findRow(read({ staff }), ME);
   assert.equal(found.row, undefined);
   assert.match(found.problem, /2 times \(pages 2 and 3\)/);
+});
+
+test('a row with nothing on it, not even a total, can’t be read', () => {
+  const blank = MY_CELLS.map(() => '');
+  assert.match(findRow(read({ staff: sampleStaff(blank, { hours: null }) }), ME).problem, /nothing I can read next to WATTLE K\. on page 3/);
+  assert.equal(findRow(read({ staff: sampleStaff(blank, { hours: '0' }) }), ME).row.hours, 0);
 });
 
 test('notices text that’s off centre, between rows or outside the dates', () => {

@@ -10,12 +10,18 @@ const KEPT = new Set(FILES.files.map(file => new URL(file, self.location).href))
 // All of one version or none of it, so an old page never gets a new script
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(NAME);
-  await cache.addAll([...KEPT].map(url => new Request(url, { cache: 'reload' })));
+  await Promise.all([...KEPT].map(async url => {
+    const reply = await fetch(url, { cache: 'reload' });
+    if (!reply.ok) throw new Error(`${url}: ${reply.status}`);
+    // A browser won't open a page from a reply that was redirected, so it's kept as a plain one
+    await cache.put(url, reply.redirected ? new Response(await reply.blob(), { headers: reply.headers }) : reply);
+  }));
 })()));
 
 self.addEventListener('activate', event => event.waitUntil((async () => {
   const names = await caches.keys();
   await Promise.all(names.filter(name => name.startsWith('leopard-') && name !== NAME).map(name => caches.delete(name)));
+  await self.clients.claim();   // so the first visit also gets all its files from one version
 })()));
 
 self.addEventListener('fetch', event => {

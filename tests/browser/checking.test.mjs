@@ -32,7 +32,7 @@ test('a total that doesn’t add up has to be ticked off, and can be unticked', 
   assert.equal(await goOff(), true);
   await pick('hours', 'checked it');
   assert.equal(await goOff(), false);
-  await page.locator('[data-question=hours] input').uncheck();
+  await page.locator('[data-question^=hours] input').uncheck();
   assert.equal(await goOff(), true);
 });
 
@@ -44,6 +44,15 @@ test('a mistyped name shows the nearest names and never picks one', async () => 
   await page.click('.problem button');
   await page.waitForSelector('.calendar');
   assert.match(await page.innerText('.chosen'), /WATTLE K\./);
+});
+
+test('a slip in the name still gets a suggestion, and one with nothing on its row can’t be ticked off', async () => {
+  const { page, choose } = await browser.open();
+  await choose({ name: 'Kim Watle' });
+  assert.match(await page.innerText('.problem'), /Did you mean WATTLE K\./);
+  await choose({ name: 'WATTLE K', cells: cellsFrom(' | | | | | | | | | | | | | '), mine: { hours: null } });
+  assert.match(await page.innerText('.problem'), /nothing I can read next to WATTLE K/);
+  assert.equal(await page.locator('.calendar').count(), 0);
 });
 
 test('files that aren’t a roster get a plain explanation', async () => {
@@ -126,12 +135,17 @@ test('a personal link fills in the details, and they’re never sent anywhere', 
   await page.evaluate(() => { location.hash = 'name=BANKSIA%20J.&work=Ward%203'; });
   await page.waitForFunction(() => document.getElementById('name')?.value === 'BANKSIA J.');
   assert.equal(await page.inputValue('#location'), 'Ward 3');
+  // Anyone can write a link, so one can't put a web address on every shift. What was saved is still there.
+  await page.goto('about:blank');
+  await page.goto(`${browser.url}#name=BANKSIA%20J.&work=https://example.com/pay`);
+  await page.waitForSelector('#location');
+  assert.equal(await page.inputValue('#location'), 'Ward 2');
 });
 
 test('someone new says whether the shift times are theirs, and can’t save if they aren’t', async () => {
   const { page, choose, pick, goOff } = await browser.open({ ward: '' });
   await choose();
-  assert.match(await page.innerText('.question'), /Are these your shift times\?\s+D is 7 am to 7:30 pm, N is 7 pm to 7:30 am/);
+  assert.match(await page.innerText('.question'), /Are these your shift times\?\s+D is 7\sam to 7:30\spm, N is 7\spm to 7:30\sam/);
   assert.equal(await goOff(), true);
   await pick('ward', 'mine are different');
   assert.equal(await goOff(), true);
@@ -144,6 +158,16 @@ test('someone new says whether the shift times are theirs, and can’t save if t
   await page.reload();
   await choose();
   assert.equal(await page.locator('.question').count(), 0);
+});
+
+// A worker doesn't get the page's policy, and this one has everyone's shifts in it
+test('the part that reads the PDF can’t contact anywhere else', async () => {
+  const reply = await fetch(`${browser.url}vendor/pdf.worker.min.mjs`);
+  assert.match(reply.headers.get('content-security-policy'), /default-src 'none'.*connect-src 'self'/);
+  const { page, choose, problems } = await browser.open();
+  await choose();
+  assert.equal(await page.locator('.calendar').count(), 1);
+  assert.deepEqual(problems, []);
 });
 
 test('the page says what it does and links to its privacy page, even to a checker that runs no scripts', async () => {

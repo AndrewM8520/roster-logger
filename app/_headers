@@ -7,8 +7,12 @@
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()
 
-# The page's own policy doesn't reach into this worker. It can run its text reader, and fetch
-# that from this site and nowhere else.
+# A page's own policy doesn't reach into its workers, so each one needs its own. They can only
+# contact this site. This one runs the PDF reader, which has the whole ward's roster in it.
+/vendor/pdf.worker.min.mjs
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'
+
+# The text reader for screenshots
 /vendor/tesseract-worker.min.js
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'
 

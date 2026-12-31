@@ -12,6 +12,7 @@ const VERSION = 1;
 const ROUNDS = 600_000;   // OWASP's number for PBKDF2 with SHA-256
 const MOST_ROUNDS = 2_000_000;
 const FREE_TRIES = 5;
+export const DIGITS = 6;
 const MINUTE = 60_000;
 export const BIGGEST_BACKUP = 1_000_000;
 
@@ -74,6 +75,9 @@ export function open() {
 }
 export const hasPasscode = () => Boolean(parse(read())?.locked);
 export const changedElsewhere = () => read() !== last;
+// Whether this page has the passcode's key. What's kept can be deleted from another tab, so asking
+// storage whether there's a passcode isn't enough to decide whether to lock.
+export const unlocked = () => lock !== null;
 
 export async function save(data) {
   if (changedElsewhere()) throw new StoreError('Your calendar was changed in another tab, so this wasn’t saved. Reload the page and try again.');
@@ -116,6 +120,14 @@ export async function unlock(passcode) {
 }
 export const forgetKey = () => { lock = null; };
 
+// Someone gets five tries before they have to wait, so the first five they'd think of are refused
+const COMMON = ['112233', '123321', '111222', '102030', '159753', '147258', '258456', '123654', '789456', '654123'];
+export function whyNot(passcode) {
+  if (!new RegExp(`^\\d{${DIGITS}}$`).test(passcode)) return `Use ${DIGITS} digits.`;
+  const easy = /^(\d{1,3})\1+$/.test(passcode) || '01234567890'.includes(passcode) || '09876543210'.includes(passcode) || COMMON.includes(passcode);
+  return easy ? 'That one’s too easy to guess. Choose another.' : '';
+}
+
 export async function setPasscode(passcode, data) {
   const salt = toText(crypto.getRandomValues(new Uint8Array(16)));
   const next = { key: await keyFrom(passcode, salt, ROUNDS), salt, rounds: ROUNDS };
@@ -141,7 +153,11 @@ export function deleteAll() {
 // ------------------------------------------------------------------------------- backups
 
 // Exactly what's kept, so a locked calendar makes a locked backup
-export const backup = () => read();
+export function backup() {
+  const text = read();
+  if (!text) throw new StoreError('There’s nothing saved on this phone to back up.');
+  return text;
+}
 
 // { data }, or { locked: true } if it needs its passcode. null data from openBackup is a wrong one.
 export function readBackup(text) {

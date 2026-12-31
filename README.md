@@ -66,6 +66,7 @@ shift and the month, and each screenshot she adds fills in more dates.
   nobody has said anything about keeps its print, so it can't pass for a day off.
 - **It works without internet** once it's been opened, because the phone keeps a copy of the page.
 - **Swaps are changed by hand,** by tapping the day. If a later screenshot disagrees with one, it asks.
+- **It says when the roster has run out,** and never that there are no more shifts unless every day is known.
 - **A passcode is optional.** With one, what's kept is encrypted (AES-GCM, with a key made from the
   passcode by 600,000 rounds of PBKDF2). Without one, the phone's own lock is what protects it.
 - **Backups are files.** They're the only way to move the calendar to another phone.
@@ -77,11 +78,14 @@ A screenshot has no text in it, so there's more to get wrong, and the checks are
 | The month, the day numbers and the weekdays fit only one set of dates | The wrong month, or a week missing |
 | The calendar's lines are all there | A screenshot with the bottom cut off |
 | The times are read twice, and every digit has to agree | A 9 that looks like a 2 |
+| There's writing on a day with no box it knows | A shift in a colour too pale to be sure of |
 | Shift times that are new to this person are asked about once | Both readings making the same mistake |
 | The box is the usual colour for its code | A shift that might be cancelled |
 | Nothing is written over the shift | Public holidays, which Employee Online prints on top |
 | The picture is big enough | Shrunken copies that were sent in a chat |
 | A day changed by hand still matches | Swaps that the new screenshot doesn't have |
+
+## What's in here
 
 | Folder | What's in it |
 |---|---|
@@ -102,8 +106,8 @@ git clone https://github.com/AndrewM8520/roster-logger.git
 cd roster-logger
 npm ci
 npm start              # http://localhost:8080
-npm run check          # lint and 67 unit tests, a few seconds
-npm run test:browser   # 44 tests in Chrome, about a minute
+npm run check          # lint and 76 unit tests, a few seconds
+npm run test:browser   # 54 tests in Chrome, about a minute
 ```
 
 `leopard.html` is served from the browser's own copy after the first visit. While you're changing
@@ -157,6 +161,9 @@ themselves. So a shift that has been moved or deleted is asked about, never put 
 **It has its own calendar.** The app makes one called "Work shifts" and Google only lets it
 change that one. It also asks to see the list of calendars, so that it can find its own again
 and not make a second. Access lasts an hour and isn't stored.
+
+**Making the calendar is the one thing that isn't tried twice.** If Google makes it and the answer
+gets lost, trying again would leave two, with every shift in both. So it looks for the calendar first.
 
 ## Limitations and next steps
 

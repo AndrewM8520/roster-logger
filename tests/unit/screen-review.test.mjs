@@ -105,10 +105,33 @@ test('an unknown code is asked about once, whatever it looks like', () => {
   const E = box('E 13:00 - 21:30', { paper: ORANGE });
   const result = check({ 0: E, 2: E, 4: box('AL', { again: '' }), 6: box('CONSTRUCTOR', { again: '' }) });
   assert.deepEqual(result.questions.map(q => q.title), ['“E, 1 pm to 9:30 pm” on Mon 18 Jan and Wed 20 Jan', '“AL” on Fri 22 Jan', '“CONSTRUCTOR” on Sun 24 Jan']);
-  assert.deepEqual(result.questions[1].options.map(o => o.value), ['leave', 'none']);   // no times, so it can't be a shift
+  assert.deepEqual(result.questions[1].options.map(o => o.value), ['leave', 'none', 'later']);   // no times, so it can't be a shift
   const done = check({ 0: E, 2: E, 4: box('AL', { again: '' }) }, { 'code-E-13:00-21:30': 'shift', 'code-AL-': 'leave' });
   assert.deepEqual(done.days.filter(d => d.title).map(d => d.title), ['E shift', 'E shift', 'Leave']);
   assert.equal(done.ready, true);
+});
+
+test('what an unknown code is only has to be said once', () => {
+  const E = box('E 13:00 - 21:30', { paper: ORANGE });
+  const seen = [...SEEN, 'code-E-13:00-21:30=shift'];
+  const result = check({ 0: E }, {}, seen);
+  assert.deepEqual([result.questions, result.days[0].title], [[], 'E shift']);
+  assert.deepEqual([...result.remembered], [['code-E-13:00-21:30', 'E, 1 pm to 9:30 pm counts as a shift, because you said so before.']]);   // so it can be changed
+  assert.equal(check({ 0: box('E 14:00 - 22:30', { paper: ORANGE }) }, {}, seen).questions.length, 1);   // other times are another shift
+  assert.equal(check({ 0: E }).questions[0].remember, true);
+});
+
+test('any code can be left for later, which is never a day off', () => {
+  const E = box('E 13:00 - 21:30', { paper: ORANGE });
+  const left = check({ 0: E, 3: E }, { 'code-E-13:00-21:30': 'later' });
+  assert.deepEqual([left.ready, left.days[0].missed, left.days[3].missed], [true, true, true]);
+  assert.match(left.notes.join(), /Mon 18 Jan and Thu 21 Jan will have a question mark/);
+});
+
+test('a roster for a long way from today is checked, in case the year was misread', () => {
+  const ids = today => reviewScreenshot(readScreenshot(read({ 0: D })), {}, today, SEEN).questions.map(q => q.id);
+  assert.deepEqual([ids('2027-01-01'), ids('2027-03-30')], [[], []]);
+  assert.deepEqual([ids('2026-01-01'), ids('2027-06-01')], [['year-2027-01-18'], ['year-2027-01-18']]);
 });
 
 test('a shift in an unusual colour could be cancelled, so it’s asked about', () => {

@@ -79,6 +79,21 @@ test('a backup restores, and a locked one needs its passcode', async () => {
   assert.deepEqual(await store.openBackup(locked, CODE), DATA);
 });
 
+test('a page that’s unlocked knows it, even if another tab has deleted what was kept', async () => {
+  await store.setPasscode(CODE, DATA);
+  kept.clear();
+  assert.deepEqual([store.hasPasscode(), store.unlocked()], [false, true]);
+  assert.throws(() => store.backup(), /nothing saved/);
+  store.forgetKey();
+  assert.equal(store.unlocked(), false);
+});
+
+test('a passcode has to be six digits, and not one of the first anyone would try', () => {
+  for (const code of ['', '1234', '1234567', '48291a']) assert.match(store.whyNot(code), /6 digits/, code);
+  for (const code of ['123456', '654321', '777777', '121212', '123123', '112233', '789456', '012345']) assert.match(store.whyNot(code), /too easy/, code);
+  assert.equal(store.whyNot(CODE), '');
+});
+
 test('files that aren’t backups are refused', () => {
   const locked = { v: 1, locked: 'AAAA', salt: 'AAAA', iv: 'AAAA', rounds: 600_000 };
   for (const text of ['', 'hello', '{}', '[]', 'null', JSON.stringify({ v: 2, data: DATA }), JSON.stringify({ v: 1, data: { days: { x: 1 }, times: [] } }),

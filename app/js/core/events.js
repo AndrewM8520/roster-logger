@@ -3,6 +3,7 @@
 import { timesOf } from './codes.js';
 import { addDays, clockTime, dayAndDate } from './dates.js';
 import { asker } from './questions.js';
+import { list } from './words.js';
 
 export const TIMEZONE = 'Australia/Sydney';
 export const REMINDER = 30;   // minutes
@@ -93,12 +94,14 @@ export function compare(planned, existing, dates, answers = {}) {
 
   for (const { event, how } of wanted) {
     const date = dateOf(event.id);
-    const clash = event.start.dateTime && [...final.values()].find(e =>
-      e.id !== event.id && e.start?.dateTime && clock(e.start) < clock(event.end) && clock(event.start) < clock(e.end));
-    if (clash) {
+    // An all-day event, like sick leave added by hand, is in the way of a shift that starts that day
+    const clashes = !event.start.dateTime ? [] : [...final.values()].filter(e => e.id !== event.id && e.start && (e.start.date
+      ? e.start.date <= date && date < e.end.date
+      : clock(e.start) < clock(event.end) && clock(event.start) < clock(e.end)));
+    if (clashes.length) {
       const answer = ask({
-        id: `overlap-${event.id}-${clash.id}`, date, title: `${describe(event)} overlaps something in your calendar`,
-        text: `That’s ${describe(clash)}.`,
+        id: `overlap-${event.id}-${clashes.map(e => e.id).join('-')}`, date, title: `${describe(event)} overlaps something in your calendar`,
+        text: `That’s ${list(clashes.map(describe))}.`,
         options: [{ value: 'leave', label: 'Leave it out' }, { value: 'add', label: 'Add it anyway' }],
       });
       if (answer !== 'add') { states.set(date, answer ? 'left' : 'ask'); continue; }
