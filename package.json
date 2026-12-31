@@ -2,7 +2,7 @@
   "name": "roster-logger",
   "version": "1.0.0",
   "private": true,
-  "description": "Reads a shift roster PDF in the browser, checks it, and puts one person's shifts in their Google Calendar",
+  "description": "Reads one person's shifts from a ward roster, checks them, and puts them in their Google Calendar or in a calendar that stays on their phone",
   "license": "MIT",
   "type": "module",
   "engines": {
