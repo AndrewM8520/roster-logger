@@ -27,3 +27,6 @@ export function dateRange(from, to) {
 }
 export const dayName = iso => capital(weekday(iso));
 export const dayAndDate = iso => `${capital(weekday(iso))} ${shortDate(iso)}`;
+export const daysBetween = (from, to) => Math.round((utc(to) - utc(from)) / DAY);
+// '2027-01' is 'January 2027'
+export const monthName = month => `${LONG_MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;

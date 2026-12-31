@@ -13,6 +13,7 @@ export default [
     },
   },
   { files: ['app/js/**'], languageOptions: { globals: globals.browser } },
+  { files: ['app/leopard-sw.js'], languageOptions: { sourceType: 'script', globals: globals.serviceworker } },
   // core/ holds the rules, not the screens. Without browser globals here, reaching for
   // `document` is a lint error, which keeps it testable in plain Node.
   { files: ['app/js/core/**'], languageOptions: { globals: globals['shared-node-browser'] } },

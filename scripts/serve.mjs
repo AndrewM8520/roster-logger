@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.gz': 'application/gzip',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.gz': 'application/gzip', '.webmanifest': 'application/manifest+json',
 };
 
 // The live site's extra headers, so the tests run under the same rules: a path, then its headers
@@ -21,9 +21,10 @@ for (const text of (await readFile(resolve(APP, '_headers'), 'utf8')).split(/\r?
 
 export function serve(port = 0) {
   const server = createServer(async (req, res) => {
-    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).slice(1) || 'index.html';
-    const file = resolve(APP, path);
     try {
+      const asked = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).slice(1) || 'index.html';
+      const path = asked === 'leopard' ? 'leopard.html' : asked;   // Netlify leaves the .html off as well
+      const file = resolve(APP, path);
       // A crafted path can't reach anything outside the folder
       if (!file.startsWith(resolve(APP) + sep)) throw new Error('Outside the folder');
       const body = await readFile(file);
@@ -34,7 +35,7 @@ export function serve(port = 0) {
     }
   });
   return new Promise(done => server.listen(port, '127.0.0.1', () => {
-    done({ url: `http://localhost:${server.address().port}/`, close: () => server.close() });
+    done({ url: `http://localhost:${server.address().port}/`, close: () => { server.close(); server.closeAllConnections(); } });
   }));
 }
 

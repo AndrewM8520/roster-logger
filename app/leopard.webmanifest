@@ -1,0 +1,17 @@
+{
+  "id": "/leopard",
+  "name": "Roster Logger",
+  "short_name": "Roster",
+  "description": "Your shifts from Employee Online, kept on your phone",
+  "lang": "en-AU",
+  "start_url": "leopard.html",
+  "scope": "/leopard",
+  "display": "standalone",
+  "background_color": "#fbf6ee",
+  "theme_color": "#d9a15c",
+  "icons": [
+    { "src": "icon-leopard-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-leopard-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-leopard-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

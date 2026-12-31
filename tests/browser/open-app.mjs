@@ -18,14 +18,14 @@ export async function startBrowser() {
     closePages: () => Promise.all(browser.contexts().map(c => c.close())),
     close: async () => { await browser.close(); server.close(); },
     screenshot: options => takeScreenshot(browser, options),
-    async open({ google = fakeGoogle(), link = '', ward = 'yes', times = [], viewport = PHONE, ...options } = {}) {
+    async open({ google = fakeGoogle(), link = '', ward = 'yes', viewport = PHONE, ...options } = {}) {
       const context = await browser.newContext({ viewport, timezoneId: 'Australia/Sydney', locale: 'en-AU', ...options });
       context.setDefaultTimeout(15_000);   // the first PDF can be slow to open on a busy computer
       await google.attach(context);
       // Someone who has used it before, unless a test says otherwise
       await context.addInitScript(said => {
         try { if (said && !localStorage.getItem('roster-logger')) localStorage.setItem('roster-logger', JSON.stringify(said)); } catch { /* about:blank has no storage */ }
-      }, ward && { ward, times });
+      }, ward && { ward });
       const page = await context.newPage();
       const problems = [];
       const contacted = [];
@@ -34,7 +34,7 @@ export async function startBrowser() {
       page.on('request', r => contacted.push({ url: r.url(), body: r.postData() ?? '' }));
       await page.clock.install({ time: new Date('2026-12-26T17:30:00+11:00') });
       await page.goto(server.url + link);
-      await page.waitForSelector('#file', { state: 'attached' });
+      await page.waitForSelector('#app[data-busy]');
       const chooseFile = async file => {
         if (await page.isVisible('#change')) await page.click('#change');
         await page.setInputFiles('#file', file);

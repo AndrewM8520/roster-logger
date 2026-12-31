@@ -68,7 +68,9 @@ test('times this person hasn’t confirmed before are asked about once each', ()
   // A 19:30 misread as 12:30 is new, so it's caught
   const misread = check({ 0: D, 1: box('D 07:00 - 12:30') });
   assert.deepEqual(misread.questions.map(q => q.id), ['times-D 07:00-12:30']);
-  assert.deepEqual(kinds(check({ 1: box('D 07:00 - 12:30') }, { 'times-D 07:00-12:30': 'none' })), []);
+  const wrong = check({ 1: box('D 07:00 - 12:30') }, { 'times-D 07:00-12:30': 'none' });
+  assert.deepEqual(kinds(wrong), []);
+  assert.equal(wrong.days[1].missed, true);   // there is a shift, just not one that was read right
 });
 
 test('anything that isn’t read clearly is asked about', () => {
@@ -78,13 +80,14 @@ test('anything that isn’t read clearly is asked about', () => {
     assert.equal(result.days[3].kind, 'unknown');
     assert.equal(result.ready, false);
     // Only what's elsewhere in the same colour is offered
-    assert.deepEqual(result.questions[0].options.map(o => o.label), ['D, 7 am to 7:30 pm', 'Something else, so leave it out']);
+    assert.deepEqual(result.questions[0].options.map(o => o.label), ['D, 7 am to 7:30 pm', 'Something else']);
   }
   const answered = check({ 0: D, 3: box('?', { covered: true }) }, { 'read-2027-01-21': 'D, 7 am to 7:30 pm' });
   assert.equal(answered.days[3].title, 'Day shift');
   assert.equal(answered.ready, true);
   const left = check({ 0: D, 3: box('?', { covered: true }) }, { 'read-2027-01-21': 'none' });
-  assert.match(left.notes.join(), /left out Thu 21 Jan\. If there’s a shift there/);
+  assert.match(left.notes.join(), /Thu 21 Jan will have a question mark/);
+  assert.equal(left.days[3].missed, true);   // so it's never shown as a day off
 });
 
 test('a colon that looks like something else doesn’t matter, but every digit does', () => {

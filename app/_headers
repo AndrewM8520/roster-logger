@@ -11,3 +11,7 @@
 # that from this site and nowhere else.
 /vendor/tesseract-worker.min.js
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'
+
+# Keeps a copy of leopard.html and its files on the phone. It only fetches from this site.
+/leopard-sw.js
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'

@@ -1,8 +1,9 @@
 // Works out the dates and shifts from what was read off a screenshot of Employee Online, and
 // what has to be asked first. The answer has the same shape as review.js, which does this for a PDF.
+// A day marked missed has something on it that wasn't read, so it can't be shown as a day off.
 import { MONTHS, addDays, clockTime, dayAndDate, isoDate, weekday } from './dates.js';
 import { CHECKED, asker, leftOutOf } from './questions.js';
-import { timeRange } from './codes.js';
+import { overnight, runsInto, timeRange } from './codes.js';
 import { DIFFERENT, apart, isGreen, isGrey } from './screen.js';
 import { RosterError } from './roster.js';
 
@@ -16,8 +17,6 @@ const CODES = {
   DO: { kind: 'none', looks: isGrey, colour: 'grey' },
 };
 
-const minutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-const overnight = ({ start, end }) => minutes(end) <= minutes(start);
 export const timesKey = ({ code, times }) => `${code} ${times.start}-${times.end}`;
 const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
@@ -103,14 +102,16 @@ export function reviewScreenshot({ dates, cells }, answers = {}, today = dates[0
       const answer = ask({
         id: `read-${date}`, date,
         title: several ? `There are ${boxes.length} things on ${dayAndDate(date)}` : box.covered ? `A holiday’s name covers part of ${dayAndDate(date)}` : `I can’t read ${dayAndDate(date)}`,
-        text: several ? 'I can only add one for each day. Choose one, and add the other to your calendar yourself.' : 'Look at your screenshot and choose what it says.',
-        options: [...known.map(b => ({ value: named(b), label: named(b) })), { value: 'none', label: known.length ? 'Something else, so leave it out' : 'Leave it out' }],
+        text: several ? 'Your calendar has room for one each day, so choose which.' : 'Look at your screenshot and choose what it says.',
+        options: [...known.map(b => ({ value: named(b), label: named(b) })), { value: 'none', label: known.length ? 'Something else' : 'I’ll fill it in later' }],
       });
       if (!answer) return { date, code: '', kind: 'unknown' };
-      if (answer === 'none') { missed.push(date); return { date, code: '', kind: 'none' }; }
+      if (answer === 'none') { missed.push(date); return { date, code: '', kind: 'none', missed: true }; }
       box = known.find(b => named(b) === answer);
     }
-    return { date, ...meaning(box) };
+    const day = { date, ...meaning(box) };
+    if (day.missed) missed.push(date);
+    return day;
   });
 
   function meaning(box) {
@@ -142,23 +143,23 @@ export function reviewScreenshot({ dates, cells }, answers = {}, today = dates[0
       const answer = ask({
         id: `times-${timesKey(box)}`, title: `${known.title}, ${timeRange(times)}`,
         text: `I haven’t seen these times from you before. Check them on your screenshot: ${on(b => named(b) === named(box)) || 'the day you just answered'}.`,
-        options: [{ value: 'same', label: 'They’re right' }, { value: 'none', label: 'They’re wrong, so leave it out' }],
+        options: [{ value: 'same', label: 'They’re right' }, { value: 'none', label: 'They’re wrong' }],
       });
-      if (answer === 'none') return out;   // until it's answered the shift is shown, but can't be saved
+      if (answer === 'none') return { code: '', kind: 'none', missed: true };   // until it's answered the shift is shown, but can't be saved
     }
     return day;
   }
 
   days.forEach((day, i) => {
     const next = days[i + 1];
-    if (day.kind !== 'shift' || next?.kind !== 'shift' || !overnight(day.times) || minutes(day.times.end) <= minutes(next.times.start)) return;
+    if (!runsInto(day, next)) return;
     ask({
       id: `clash-${day.date}-${named(day)}-${named(next)}`, date: next.date, options: CHECKED, title: 'Two shifts that overlap',
       text: `The one on ${dayAndDate(day.date)} ends at ${clockTime(day.times.end)} on ${dayAndDate(next.date)}, and the next starts at ${clockTime(next.times.start)}.`,
     });
   });
 
-  if (missed.length) notes.push(`You left out ${list(missed.map(dayAndDate))}. If there’s a shift there, add it to your calendar yourself.`);
+  if (missed.length) notes.push(`${list(missed.map(dayAndDate))} will have a question mark until you fill ${missed.length > 1 ? 'them' : 'it'} in on your calendar.`);
   if (addDays(dates.at(-1), 1) < today) notes.push(`This roster finished on ${dayAndDate(dates.at(-1))}.`);
 
   // The same question can come up on several days

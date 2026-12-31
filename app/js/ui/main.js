@@ -1,19 +1,16 @@
 import { findRow, readRoster, RosterError } from '../core/roster.js';
 import { review } from '../core/review.js';
-import { readScreenshot, reviewScreenshot } from '../core/screen-review.js';
 import { compare, eventId, plan, verify, REMINDER } from '../core/events.js';
-import { timeRange, timesOf } from '../core/codes.js';
-import { dateRange, dayAndDate, dayName, shortDate } from '../core/dates.js';
+import { dateRange } from '../core/dates.js';
 import * as google from '../services/google.js';
 import { loadSettings, saveSettings } from '../services/settings.js';
 import { h } from './dom.js';
+import { count, footnotes, inDoubt, picture, questionList, rightNow, rosterTable, shiftLine, showNext, summary, withJump } from './parts.js';
 
 const app = document.getElementById('app');
 const status = document.getElementById('status');
 
-// leopard.html reads screenshots of Employee Online. Everything after the reading is the same.
-const screenshots = document.documentElement.dataset.reads === 'screenshots';
-const reading = screenshots ? import('../services/screen.js') : import('../services/pdf.js');
+const reading = import('../services/pdf.js');
 reading.catch(() => {});   // reported when a file is chosen
 
 const settings = loadSettings();
@@ -22,20 +19,14 @@ const fresh = () => ({
   busy: '', problem: '', suggestions: [], changing: false,
   fileName: '', pages: null, pdf: null, roster: null, row: null, pictures: null, answers: {},
   calendar: null, newCalendar: false, existing: null, calendarAnswers: {}, result: null,
-  seen: settings.times,   // as they were before this roster, so a question doesn't vanish as it's answered
 });
 let state = fresh();
 
-function today() {
-  const now = new Date();
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-}
 const say = words => {
   status.textContent = words;
   const button = document.getElementById('go');
   if (button) button.textContent = words;
 };
-const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function set(change) {
   state = { ...state, ...change };
@@ -56,31 +47,16 @@ async function during(busy, work) {
   else if (document.activeElement === document.body) document.querySelector('h2')?.focus({ preventScroll: true });
 }
 
-// On a small phone the next question can be a long way off the screen. This goes to it, or to
-// the save button if there's nothing left to answer.
-function showNext() {
-  const question = document.querySelector('.question:not(.answered)');
-  const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-  (question ?? document.getElementById('go'))?.scrollIntoView({ behavior, block: question ? 'start' : 'center' });
-  question?.querySelector('input').focus({ preventScroll: true });
-}
-
 // ------------------------------------------------------------------ what the buttons do
 
 const chooseFile = file => during('Reading the roster', async () => {
   state.pdf?.close();
   state = { ...fresh(), busy: state.busy };
-  if (screenshots) {
-    const { openScreen } = await reading;
-    const { weeks, ...read } = await openScreen(file);
-    Object.assign(state, { roster: readScreenshot(read), fileName: file.name, row: { name: 'Your screenshot' }, pictures: { weeks } });
-    return;
-  }
   const { openPdf } = await reading;
   const pdf = await openPdf(file);
   state.pdf = pdf;
   state.fileName = file.name;
-  state.roster = readRoster(pdf.pages, today());
+  state.roster = readRoster(pdf.pages, rightNow().date);
   await useName();
 });
 
@@ -138,9 +114,7 @@ const startAgain = () => { state.pdf?.close(); state = fresh(); render(); window
 
 // ------------------------------------------------------------------------------- screens
 
-const currentReview = () => (screenshots
-  ? reviewScreenshot(state.roster, state.answers, today(), state.seen)
-  : review(state.roster, state.row, { ...state.answers, ward: settings.ward }, today(), newPerson));
+const currentReview = () => review(state.roster, state.row, { ...state.answers, ward: settings.ward }, rightNow().date, newPerson);
 const currentComparison = days => compare(plan(days, settings.location.trim()), state.existing, state.roster.dates, state.calendarAnswers);
 
 function render() {
@@ -151,9 +125,6 @@ function render() {
   app.dataset.busy = state.busy;
   document.body.classList.toggle('open', Boolean(state.row));
 }
-
-const sticker = kind => h('span', { class: `sticker ${kind}`, 'aria-hidden': 'true' }, kind === 'unknown' && '?');
-const stickerFor = day => (day.kind === 'shift' ? day.shift : day.kind === 'allDay' ? 'leave' : day.kind);
 
 const problemBox = () => state.problem && h('div', { class: 'problem', id: 'problem', tabindex: '-1' },
   h('p', {}, state.problem),
@@ -177,16 +148,15 @@ function startForm() {
     h('p', { class: 'hint', id: `${key}-hint` }, hint));
 
   return h('section', { id: 'details', class: 'start card', 'aria-label': 'Your roster', tabindex: '-1' },
-    !screenshots && field('name', 'Your name on the roster', 'Surname, then initial, like WATTLE K.', { onchange: () => { if (state.roster) tryName(); } }),
+    field('name', 'Your name on the roster', 'Surname, then initial, like WATTLE K.', { onchange: () => { if (state.roster) tryName(); } }),
     field('location', 'Where you work', 'Optional. It goes on each shift.', { autocapitalize: 'words', onchange: () => saveSettings(settings) }),
     h('label', { class: `file${state.busy ? ' waiting' : ''}${state.row ? ' again' : ''}` },
-      h('input', { id: 'file', type: 'file', accept: screenshots ? 'image/*' : 'application/pdf,.pdf', disabled: Boolean(state.busy), onchange: event => { const [file] = event.target.files; if (file) chooseFile(file); } }),
-      h('span', {}, state.busy === 'Reading the roster' ? 'Reading the roster' : state.fileName ? `Choose a different ${screenshots ? 'screenshot' : 'roster'}` : screenshots ? 'Choose the screenshot' : 'Choose the roster PDF')),
+      h('input', { id: 'file', type: 'file', accept: 'application/pdf,.pdf', disabled: Boolean(state.busy), onchange: event => { const [file] = event.target.files; if (file) chooseFile(file); } }),
+      h('span', {}, state.busy === 'Reading the roster' ? 'Reading the roster' : state.fileName ? 'Choose a different roster' : 'Choose the roster PDF')),
     state.fileName && h('p', { class: 'hint' }, state.fileName),
     state.changing && h('button', { type: 'button', onclick: () => set({ changing: false }) }, 'Done'),
     !state.row && problemBox(),
-    !state.fileName && screenshots && h('p', { class: 'hint' }, 'In Employee Online, open View Roster and scroll until you can see the month and every week. Then take a screenshot.'),
-    !state.fileName && h('p', { class: 'hint' }, `The ${screenshots ? 'screenshot' : 'roster'} is read on this device and isn’t uploaded. You’ll see your shifts before anything goes in your calendar.`));
+    !state.fileName && h('p', { class: 'hint' }, 'The roster is read on this device and isn’t uploaded. You’ll see your shifts before anything goes in your calendar.'));
 }
 
 function reviewScreen() {
@@ -199,18 +169,13 @@ function reviewScreen() {
       h('h2', { id: 'roster-title', tabindex: '-1' }, dateRange(dates[0], dates.at(-1))),
       withJump(summary(checked.days), left),
       h('div', { class: 'card' },
-        calendar(checked.days, comparison),
-        h('figure', { class: screenshots ? 'row-picture' : 'row-picture named' },
-          h('figcaption', {}, screenshots ? 'Your screenshot, to compare' : `Your row on page ${state.row.page}, as printed`),
-          state.pictures.name && picture(state.pictures.name, `The name on the row: ${state.row.name}`),
-          state.pictures.weeks.map((canvas, i) => picture(canvas, `Week ${i + 1} of your ${screenshots ? 'screenshot' : 'row, as printed'}`))))),
+        rosterTable(checked.days, comparison),
+        h('figure', { class: 'row-picture named' },
+          h('figcaption', {}, `Your row on page ${state.row.page}, as printed`),
+          picture(state.pictures.name, `The name on the row: ${state.row.name}`),
+          state.pictures.weeks.map((canvas, i) => picture(canvas, `Week ${i + 1} of your row, as printed`))))),
     questionList(checked.questions, 'Check before saving', (id, value) => {
       if (id === 'ward') { settings.ward = value; saveSettings(settings); }
-      if (id.startsWith('times-')) {
-        const times = id.slice('times-'.length);
-        settings.times = [...settings.times.filter(t => t !== times), ...(value === 'same' ? [times] : [])];
-        saveSettings(settings);
-      }
       set({ answers: { ...state.answers, [id]: value }, calendarAnswers: {} });
     }),
     comparison && questionList(comparison.questions, 'Your calendar is different', (id, value) => set({ calendarAnswers: { ...state.calendarAnswers, [id]: value } })),
@@ -220,56 +185,7 @@ function reviewScreen() {
   ];
 }
 
-const withJump = (words, left) => h('div', { class: 'jump' },
-  h('p', {}, words), left > 0 && h('button', { type: 'button', onclick: showNext }, `${left} to check`));
-
-function summary(days) {
-  const shifts = days.filter(d => d.kind === 'shift').length;
-  const leave = days.filter(d => d.kind === 'allDay').length;
-  return [shifts && count(shifts, 'shift'), leave && `${count(leave, 'day')} of leave`].filter(Boolean).join(' and ') || 'No shifts';
-}
-
-function picture(canvas, label) {
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', label);
-  return canvas;
-}
-
-function questionList(questions, heading, onAnswer) {
-  if (!questions.length) return null;
-  const left = questions.filter(q => !q.answer).length;
-  return h('section', { class: 'questions' },
-    h('h2', {}, left ? `${heading}: ${count(left, 'thing')}` : `${heading}: all done`),
-    questions.map(q => h('fieldset', { class: q.answer ? 'question answered' : 'question', 'data-question': q.id },
-      h('legend', {}, q.title),
-      h('p', {}, q.text),
-      h('div', { class: q.options.length > 2 ? 'options pairs' : 'options' }, q.options.map(option => {
-        const id = `${q.id}-${option.value}`;
-        const only = q.options.length === 1;
-        return h('label', { for: id }, h('input', {
-          id, type: only ? 'checkbox' : 'radio', name: q.id, value: option.value, checked: q.answer === option.value,
-          onchange: event => onAnswer(q.id, event.target.checked ? option.value : null),
-        }), option.label);
-      })))));
-}
-
 const STATES = { new: 'To add', update: 'To change', remove: 'To remove', same: 'In calendar', left: 'Left as is', ask: 'Check' };
-
-const inDoubt = (day, comparison) => day.kind === 'unknown' || comparison?.states.get(day.date) === 'ask';
-
-// Every date with its code from the roster underneath, laid out like the printed row so the
-// two can be compared. Codes that aren't put in the calendar have no sticker.
-function calendar(days, comparison) {
-  const weeks = [];
-  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
-  return h('table', { class: 'calendar', 'aria-labelledby': 'roster-title' },
-    h('thead', {}, h('tr', {}, weeks[0].map(day => h('th', { scope: 'col' }, dayName(day.date))))),
-    h('tbody', {}, weeks.map(week => h('tr', {}, week.map(day => h('td', { class: inDoubt(day, comparison) ? `${day.kind} doubt` : day.kind, 'data-cell': day.date },
-      h('span', { class: 'date' }, String(Number(day.date.slice(8)))),
-      day.kind !== 'none' && sticker(stickerFor(day)),
-      day.title && h('span', { class: 'hidden-text' }, `${day.title}, printed as `),
-      day.code && h('span', { class: 'code' }, day.code)))))));
-}
 
 // What goes in the calendar, and anything that's in doubt
 function shiftList(checked, comparison) {
@@ -282,23 +198,6 @@ function shiftList(checked, comparison) {
       const note = comparison?.states.get(day.date);
       return shiftLine(day, STATES[note], inDoubt(day, comparison));
     })));
-}
-
-function shiftLine(day, note, doubt) {
-  const times = day.kind === 'shift' ? timeRange(timesOf(day)) : day.kind === 'allDay' ? 'All day' : '';
-  const what = day.title ?? (day.kind !== 'unknown' ? 'Not on this roster' : day.code ? `Not sure what ${day.code} is` : 'I can’t read this one');
-  return h('li', { class: doubt && 'doubt', 'data-date': day.date },
-    sticker(doubt ? 'unknown' : stickerFor(day)),
-    h('span', { class: 'what' }, h('b', {}, what), times && h('span', { class: 'times' }, times)),
-    h('span', { class: 'when' }, h('b', {}, dayAndDate(day.date)), note && h('span', { class: 'note' }, note)));
-}
-
-function footnotes({ leftOut, notes }) {
-  const lines = [
-    ...leftOut.map(({ code, dates }) => `${code} isn’t put in the calendar (${dates.map(shortDate).join(', ')}).`),
-    ...notes,
-  ];
-  return lines.length > 0 && h('ul', { class: 'notes' }, lines.map(line => h('li', {}, line)));
 }
 
 function saveBar(checked, comparison, left) {
