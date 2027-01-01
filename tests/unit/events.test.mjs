@@ -97,8 +97,18 @@ test('asks before adding over a shift she put in herself, or last roster’s fin
     assert.equal(compare(planned, [other], dates, { [asked.questions[0].id]: 'add' }).actions.length, 1);
     assert.equal(compare(planned, [other], dates, { [asked.questions[0].id]: 'leave' }).actions.length, 0);
   }
+  // Both are named, and dealing with one of them makes it a new question
+  const both = compare(planned, [byHand, lastNight], dates).questions;
+  assert.deepEqual([both.length, both[0].text], [1, 'That’s Swap, Mon 18 Jan, 1 pm to 9 pm and ICU Night, Sun 17 Jan, 7 pm to 7:30 am.']);
+  assert.notEqual(both[0].id, compare(planned, [byHand], dates).questions[0].id);
   const before = { ...byHand, start: { dateTime: '2027-01-18T01:00:00+11:00' }, end: { dateTime: '2027-01-18T07:00:00+11:00' } };
   assert.equal(compare(planned, [before], dates).ready, true);
+});
+
+test('asks before adding a shift on a day with something all day, like sick leave she put in', () => {
+  const planned = plan([shift('2027-01-18'), shift('2027-01-19', 'night')], '');
+  const sick = { id: 'sick1', status: 'confirmed', summary: 'Sick leave', start: { date: '2027-01-18' }, end: { date: '2027-01-19' } };
+  assert.deepEqual(compare(planned, [sick], dates).questions.map(q => q.text), ['That’s Sick leave, Mon 18 Jan, all day.']);
 });
 
 test('checking after saving catches anything missing, moved or without its reminder', () => {

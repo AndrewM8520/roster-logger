@@ -5,7 +5,7 @@ import { clockTime } from './dates.js';
 
 export const TIMES = {
   day: { start: '07:00', end: '19:30' },
-  night: { start: '19:00', end: '07:30', endsNextDay: true },
+  night: { start: '19:00', end: '07:30' },
 };
 
 // hours: what the roster counts the code as in its HRS column. More than one if either is fine.
@@ -27,7 +27,15 @@ const CODES = {
 };
 
 // '7 am to 7:30 pm'
-export const shiftTimes = shift => `${clockTime(TIMES[shift].start)} to ${clockTime(TIMES[shift].end)}`;
+export const timeRange = ({ start, end }) => `${clockTime(start)} to ${clockTime(end)}`;
+export const shiftTimes = shift => timeRange(TIMES[shift]);
+// A screenshot has each shift's times printed on it. The PDF only says day or night.
+export const timesOf = day => day.times ?? TIMES[day.shift];
+export const minutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+export const overnight = ({ start, end }) => minutes(end) <= minutes(start);
+// Whether a shift is still going when the next day's one starts
+export const runsInto = (day, next) => day?.kind === 'shift' && next?.kind === 'shift'
+  && overnight(timesOf(day)) && minutes(timesOf(day).end) > minutes(timesOf(next).start);
 export const shiftTitle = (unit, shift) => `${unit} ${shift === 'day' ? 'Day' : 'Night'}`;
 
 // null if the code isn't known

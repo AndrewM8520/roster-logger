@@ -2,6 +2,7 @@
 // sits. It only accepts a layout it fully understands. Anything else is an error or gets
 // marked on the row, so that review.js can ask about it.
 import { MONTHS, WEEKDAYS, addDays, isoDate, weekday } from './dates.js';
+import { slips } from './words.js';
 
 export class RosterError extends Error {}
 
@@ -40,6 +41,7 @@ export function readRoster(pages, today) {
     rows: rosterPages.flatMap(readRows),
     totals: totalsPage ? readTotals(totalsPage) : null,
     skippedPages: withHeader.filter(page => !page.header && page.items.length).map(page => page.number),
+    blankPages: withHeader.filter(page => !page.items.length).map(page => page.number),   // or a picture of a page
   };
 }
 
@@ -156,10 +158,25 @@ export function findRow(roster, name) {
   if (filled.length > 1) {
     return { problem: `${filled[0].name} is on this roster ${filled.length} times (pages ${filled.map(r => r.page).join(' and ')}), so I can’t tell which row to use. Add this one by hand.`, suggestions: [] };
   }
-  if (matches.length) return { row: filled[0] ?? matches[0] };
-  const close = roster.rows.filter(row => surname(name) && surname(row.name) === surname(name)).map(row => row.name);
+  if (matches.length) {
+    const row = filled[0] ?? matches.find(other => other.hours !== null) ?? matches[0];
+    if (!filled.length && row.hours === null) {
+      return { problem: `There’s nothing I can read next to ${row.name} on page ${row.page}, not even a total. The name could be split over two lines. Check the roster, and add your shifts by hand this time.`, suggestions: [] };
+    }
+    const twin = matches.find(other => other !== row);
+    return { row: twin ? { ...row, emptyTwin: twin.page } : row };
+  }
+  const close = [...new Set(roster.rows.filter(row => couldBe(name, surname(row.name))).map(row => row.name))].slice(0, 6);
   return {
-    problem: plain(name) ? `“${name.trim()}” isn’t on this roster.` : 'Type your name the way the roster prints it.',
-    suggestions: [...new Set(close)],
+    problem: !plain(name) ? 'Type your name the way the roster prints it.'
+      : `“${name.trim()}” isn’t on this roster.${close.length ? '' : ' Type it the way the PDF prints it, surname first, like WATTLE K.'}`,
+    suggestions: close,
   };
+}
+
+// Whether any of the words typed is this surname, or a slip away from it. People often put their
+// first name first. Only for suggesting: a row is never used without the whole name matching.
+function couldBe(typed, name) {
+  return typed.split(/[\s.,]+/).map(plain).filter(word => word.length > 1).some(word =>
+    word === name || (word.length > 3 && (name.startsWith(word) || slips(word, name) <= (word.length > 6 ? 2 : 1))));
 }

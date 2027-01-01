@@ -17,6 +17,9 @@ export function fakeGoogle() {
   const requests = [];
   const fake = {
     calendars, requests, failWhen: null, signIn: 'ok',
+    loseAnswer: null,   // for requests that work, but the reply never arrives
+    wait: null,         // a promise to wait for before each answer
+    addList: id => events.set(id, new Map()),
     events: () => [...(events.get('work') ?? new Map()).values()],
     put(event) { events.get('work').set(event.id, event); },
     writes: () => requests.filter(r => r.method !== 'GET'),
@@ -24,12 +27,14 @@ export function fakeGoogle() {
       await context.addInitScript(how => { globalThis.fakeSignIn = how; }, fake.signIn);
       await context.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: SIGN_IN }));
       await context.route('**/js/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'export const GOOGLE_CLIENT_ID = "fake";' }));
-      await context.route('https://www.googleapis.com/calendar/v3/**', route => {
+      await context.route('https://www.googleapis.com/calendar/v3/**', async route => {
         const request = route.request();
         const url = new URL(request.url());
         const seen = { method: request.method(), path: decodeURIComponent(url.pathname.replace('/calendar/v3', '')), body: request.postDataJSON(), auth: request.headers().authorization };
         requests.push(seen);
+        await fake.wait;
         const status = fake.failWhen?.(seen);
+        if (!status && fake.loseAnswer?.(seen)) { answer(seen); return route.abort(); }
         const [code, body] = status ? [status, { error: { errors: [{ reason: 'fake' }] } }] : answer(seen);
         return route.fulfill({ status: code, contentType: 'application/json', body: code === 204 ? '' : JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } });
       });

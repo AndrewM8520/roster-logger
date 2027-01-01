@@ -1,0 +1,36 @@
+name: Something's wrong
+description: A shift was read wrongly, or something doesn't work
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public. Never add a roster, a screenshot of one, or anyone's name**, even
+        with parts covered up. Say what was wrong in words, or make up an example.
+  - type: dropdown
+    id: version
+    attributes:
+      label: Which version?
+      options:
+        - The PDF one (burgundy)
+        - The Employee Online calendar (leopard print)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what should have?
+      placeholder: A night shift on a public holiday was shown as a day off
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone or computer, and browser
+      placeholder: iPhone 15, Safari
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you post
+      options:
+        - label: There's no roster, screenshot or name in this
+          required: true

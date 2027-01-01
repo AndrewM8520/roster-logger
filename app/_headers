@@ -6,3 +6,16 @@
   Content-Security-Policy: frame-ancestors 'none'
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()
+
+# A page's own policy doesn't reach into its workers, so each one needs its own. They can only
+# contact this site. This one runs the PDF reader, which has the whole ward's roster in it.
+/vendor/pdf.worker.min.mjs
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'
+
+# The text reader for screenshots
+/vendor/tesseract-worker.min.js
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'
+
+# Keeps a copy of leopard.html and its files on the phone. It only fetches from this site.
+/leopard-sw.js
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'

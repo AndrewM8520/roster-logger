@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { startBrowser } from './open-app.mjs';
 import { cellsFrom } from '../make-roster.mjs';
+import { D, N } from '../make-screen.mjs';
 
 let browser;
 before(async () => { browser = await startBrowser(); });
@@ -13,13 +14,13 @@ after(() => browser.close());
 const SCREENS = [{ colorScheme: 'light' }, { colorScheme: 'dark' }, { viewport: { width: 320, height: 550 } }, { viewport: { width: 1280, height: 800 } }];
 
 // Apple's smallest comfortable size for a fingertip is 44 points
-const tooSmall = () => [...document.querySelectorAll('button, input:not([type=radio], [type=checkbox]), .options label')]
+const tooSmall = () => [...document.querySelectorAll('button, summary, input:not([type=radio], [type=checkbox]), .options label')]
   .filter(e => { const { width, height } = e.getBoundingClientRect(); return width < 44 || height < 44; }).map(e => e.outerHTML);
 
 test('no accessibility problems in light or dark, on a small phone or a laptop', async () => {
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   await Promise.all(SCREENS.map(async options => {
-    const { page, choose, pick, connect, save } = await browser.open({ bypassCSP: true, ...options });
+    const { page, choose, chooseFile, pick, connect, save } = await browser.open({ bypassCSP: true, ...options });
     const scan = async where => {
       const { violations } = await page.evaluate(() => globalThis.axe.run());
       assert.deepEqual(violations.map(v => `${v.id}: ${v.nodes[0].html}`), [], `${where} ${JSON.stringify(options)}`);
@@ -35,6 +36,30 @@ test('no accessibility problems in light or dark, on a small phone or a laptop',
     await scan('ready to save');
     await save();
     await scan('saved');
+    await page.goto(`${browser.url}leopard.html`);
+    await page.evaluate(axe);
+    await scan('leopard start');
+    await chooseFile(await browser.screenshot({ cells: `${D}|${N}| | | |${N}| `, first: '2026-12-21', holidays: { '2026-12-26': 'Made Up Public Holiday' } }));
+    await scan('leopard questions');
+    for (const id of ['read-', 'times-D', 'times-N']) await page.locator(`[data-question^="${id}"] input`).last().check();
+    await page.click('#go');
+    await page.waitForSelector('#said');
+    await scan('leopard calendar');
+    await page.click('#day-2026-12-26');
+    await scan('leopard question mark');
+    await page.click('#change');
+    await page.check('#is-night');
+    await scan('leopard changing a day');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.click('#settings');
+    await scan('leopard settings');
+    await page.fill('#new-passcode', '482913'); await page.fill('#again', '482913');
+    await page.getByRole('button', { name: 'Turn the passcode on' }).click();
+    await page.waitForSelector('#said');
+    await page.reload();
+    await page.waitForSelector('#passcode');
+    await page.evaluate(axe);
+    await scan('leopard locked');
     await page.goto(`${browser.url}privacy.html`);
     await page.evaluate(axe);
     await scan('privacy');

@@ -63,9 +63,11 @@ test('an unknown code blocks saving until it’s answered, and is never guessed'
 
 test('hours that don’t add up have to be checked', () => {
   const result = check('D|D|D| | | | |N|N|N| | | | ', { mine: { hours: '84' } });
-  assert.deepEqual(ids(result), ['hours']);
+  assert.deepEqual(ids(result), ['hours-72-84']);
   assert.match(result.questions[0].title, /72, but the roster says 84/);
-  assert.equal(check('D|D|D| | | | |N|N|N| | | | ', { mine: { hours: '84' }, answers: { hours: 'checked' } }).ready, true);
+  assert.equal(check('D|D|D| | | | |N|N|N| | | | ', { mine: { hours: '84' }, answers: { 'hours-72-84': 'checked' } }).ready, true);
+  // Ticking off one difference doesn't tick off another
+  assert.equal(check('D|D|D| | | | |N|N|N| | | | ', { mine: { hours: '96' }, answers: { 'hours-72-84': 'checked' } }).ready, false);
   assert.deepEqual(ids(check('D|D|D| | | | |N|N|N| | | | ', { mine: { hours: null } })), ['hours']);
 });
 
@@ -73,10 +75,10 @@ test('the hours are still checked once an unknown code has been answered', () =>
   const cells = 'D|X|D| | | | |N|N|N| | | | ';
   const answered = (hours, choice) => ids(check(cells, { mine: { hours }, answers: { 'code-2027-01-19': choice } }));
   assert.deepEqual(answered('72', 'icu-day'), ['code-2027-01-19']);
-  assert.deepEqual(answered('60', 'icu-day'), ['code-2027-01-19', 'hours']);
+  assert.deepEqual(answered('60', 'icu-day'), ['code-2027-01-19', 'hours-72-60']);
   assert.deepEqual(answered('60', 'none'), ['code-2027-01-19']);
   assert.deepEqual(answered('68', 'none'), ['code-2027-01-19']);
-  assert.deepEqual(answered('84', 'none'), ['code-2027-01-19', 'hours']);
+  assert.deepEqual(answered('84', 'none'), ['code-2027-01-19', 'hours-60-84']);
 });
 
 test('an ADO can count as 8 or 12 hours, and nothing else', () => {

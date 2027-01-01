@@ -148,6 +148,59 @@ test('a dropped connection part way through is retried without doubling up', asy
   assert.equal(google.events().length, 6);
 });
 
+// Rare, but it would put every shift in her calendar twice
+test('there’s only ever one calendar, even if Google makes it and the answer gets lost', async () => {
+  const google = fakeGoogle();
+  google.loseAnswer = r => r.method === 'POST' && r.path === '/calendars';
+  const { page, choose, connect, save } = await browser.open({ google });
+  await choose(); await connect(); await save();
+  assert.match(await page.innerText('.result'), /Saved and checked/);
+  assert.equal(google.calendars.length, 2);   // her own, and this one
+  assert.equal(google.events().length, 6);
+});
+
+test('if it can’t tell whether the calendar was made, it stops, and looks again before trying', async () => {
+  const google = fakeGoogle();
+  google.failWhen = r => r.method === 'POST' && r.path === '/calendars' && 503;
+  const { page, choose, connect, save } = await browser.open({ google });
+  await choose(); await connect(); await save();
+  assert.match(await page.innerText('.problem'), /nothing has been saved/);
+  assert.equal(google.requests.filter(r => r.method === 'POST').length, 1);
+  assert.match(await page.innerText('#go'), /Connect Google Calendar/);
+});
+
+test('answers can’t change while the calendar is being looked at or saved to', async () => {
+  const google = fakeGoogle();
+  const first = await browser.open({ google });
+  await first.choose(); await first.connect(); await first.save();
+  const { page, choose, pick } = await browser.open({ google });
+  await choose({ mine: { hours: '60' } });
+  await pick('hours', 'checked it');
+  let answer;
+  google.wait = new Promise(resolve => { answer = resolve; });
+  await page.click('#go');
+  await page.waitForSelector('#app[data-busy="Looking at your calendar"]');
+  assert.equal(await page.locator('.question input:enabled').count(), 0);
+  answer();
+  await page.waitForSelector('.save:has-text("nothing to add")');
+  // Changing one afterwards still uses the calendar that was found
+  await page.locator('[data-question^=hours] input').uncheck();
+  await pick('hours', 'checked it');
+  assert.match(await page.innerText('.save'), /nothing to add/);
+  assert.equal(google.calendars.length, 2);
+});
+
+test('two calendars from this app are told apart by what’s on them', async () => {
+  const google = fakeGoogle();
+  const first = await browser.open({ google });
+  await first.choose(); await first.connect(); await first.save();
+  google.calendars.push({ ...google.calendars[1], id: 'other' });
+  const { page, choose, connect } = await browser.open({ google });
+  google.addList('other');
+  await choose(); await connect();
+  assert.match(await page.innerText('.problem'), /“Work shifts” with 6 shifts and “Work shifts” with no shifts/);
+});
+
 test('being signed out part way says so and offers to connect again', async () => {
   const google = fakeGoogle();
   google.failWhen = r => r.method === 'POST' && r.body?.id === 'rl20270124' && 401;

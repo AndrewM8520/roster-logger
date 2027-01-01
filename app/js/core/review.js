@@ -2,6 +2,8 @@
 // go in a calendar. Called again after every answer, so there's no half-answered state.
 import { addDays, clockTime, dayAndDate, shortDate } from './dates.js';
 import { TIMES, readCode, shiftTimes, shiftTitle } from './codes.js';
+import { CHECKED, asker, leftOutOf } from './questions.js';
+import { list } from './words.js';
 
 const CHOICES = {
   'icu-day': { kind: 'shift', unit: 'ICU', shift: 'day' },
@@ -17,20 +19,13 @@ const CODE_OPTIONS = [
 // The codes and times came from one ward. Another ward's D could start at a different time and
 // still add up to the same hours, so nothing else here would notice.
 const WARD = [{ value: 'yes', label: 'Yes, they’re right' }, { value: 'no', label: 'No, mine are different' }];
-const CHECKED = [{ value: 'checked', label: 'I’ve checked it against the roster' }];
 
 const sums = lists => lists.reduce((totals, hours) => [...new Set(totals.flatMap(t => hours.map(h => t + h)))], [0]);
-const list = words => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
 // newPerson: nobody has said yet, on this device, that the shift times are right for them
 export function review(roster, row, answers = {}, today = roster.dates[0], newPerson = false) {
-  const questions = [];
+  const { questions, ask } = asker(answers);
   const notes = [];
-  const ask = question => {
-    const answer = question.options.some(o => o.value === answers[question.id]) ? answers[question.id] : null;
-    questions.push({ ...question, answer });
-    return answer;
-  };
 
   const ward = newPerson ? ask({
     id: 'ward', options: WARD, title: 'Are these your shift times?',
@@ -73,6 +68,12 @@ export function review(roster, row, answers = {}, today = roster.dates[0], newPe
     });
   }
 
+  if (row.emptyTwin) {
+    ask({
+      id: 'twin', options: CHECKED, title: `${row.name} is on this roster twice`,
+      text: `The row on page ${row.emptyTwin} is empty, so I’ve used the one on page ${row.page}. Check it’s you, and not someone with the same name.`,
+    });
+  }
   if (row.hours === null) {
     ask({ id: 'hours', options: CHECKED, title: 'There’s no total for your hours', text: 'I normally add your shifts up and compare. Check each one yourself this time.' });
   } else if (!days.some(day => day.kind === 'unknown')) {
@@ -87,7 +88,8 @@ export function review(roster, row, answers = {}, today = roster.dates[0], newPe
     });
     if (!adds) {
       ask({
-        id: 'hours', options: CHECKED, title: `Your hours don’t add up: ${total}, but the roster says ${row.hours}`,
+        // The totals are in the id, so a different mismatch is a different question
+        id: `hours-${total}-${row.hours}`, options: CHECKED, title: `Your hours don’t add up: ${total}, but the roster says ${row.hours}`,
         text: 'Either I’ve misread a day or the roster has a mistake in it. Check each day.',
       });
     }
@@ -119,16 +121,12 @@ export function review(roster, row, answers = {}, today = roster.dates[0], newPe
     }
   });
 
+  if (roster.blankPages.length) notes.push(`There’s nothing I can read on page ${list(roster.blankPages.map(String))}. If it isn’t blank on paper, check it for your name.`);
   if (row.beside) notes.push(`“${row.beside}” is written beside your name.`);
   if (addDays(roster.dates.at(-1), 1) < today) notes.push(`This roster finished on ${dayAndDate(roster.dates.at(-1))}.`);
 
-  const leftOut = new Map();
-  for (const day of days) {
-    if (day.kind === 'none' && day.code) leftOut.set(day.code, [...(leftOut.get(day.code) ?? []), day.date]);
-  }
   return {
-    days, questions, notes,
-    leftOut: [...leftOut].map(([code, dates]) => ({ code, dates })),
+    days, questions, notes, leftOut: leftOutOf(days),
     otherWard: ward === 'no',
     ready: ward === 'yes' && questions.every(q => q.answer),
   };

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Privacy and terms: Roster Logger</title>
-  <meta name="description" content="What Roster Logger does with your roster, your details and your Google Calendar.">
+  <meta name="description" content="What Roster Logger does with your roster, your details, your shifts and your Google Calendar.">
   <!-- Nothing here needs a script. The one allowed is Netlify's badge: see index.html. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw='; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="robots" content="noindex">
@@ -20,20 +20,33 @@
   <main class="words">
     <section>
       <h2>Privacy</h2>
-      <p>Roster Logger finds your shifts in a roster PDF and puts them in your own Google Calendar, and nowhere else. Your roster stays on your device. The person who runs the app never receives your roster, your name or anything from your calendar.</p>
-      <p><a href="./">Back to the app</a></p>
+      <p>Your roster stays on your device. There are two versions, and neither sends the person who runs it your roster, your name or your shifts.</p>
+      <ul>
+        <li><b><a href="./">The PDF version</a></b> finds your shifts in a roster PDF and puts them in your own Google Calendar, and nowhere else.</li>
+        <li><b><a href="leopard.html">The Employee Online version</a></b> reads your shifts from a screenshot and keeps them in its own calendar, on your phone. It doesn’t use Google.</li>
+      </ul>
     </section>
     <section>
       <h2>Your roster</h2>
-      <p>The PDF is opened by your browser, on your device. It isn’t uploaded, and the page forgets it when you close or reload it.</p>
+      <p>The PDF or screenshot is opened by your browser, on your device. It isn’t uploaded, and the page forgets it when you close or reload it. Text in a screenshot is read by a program that comes with the page and runs on your device too.</p>
+      <p>The app never signs in to Employee Online, and never asks for your work password. Don’t type it here.</p>
     </section>
     <section>
       <h2>What’s kept on your device</h2>
-      <p>Your name as the roster prints it, where you work, and whether the app’s shift times are right for you, so you don’t have to enter them again. Clearing this website’s data in your browser removes them.</p>
+      <p>In the PDF version: your name as the roster prints it, where you work, and whether the shift times are right for you, so you don’t have to enter them again.</p>
+      <p>In the Employee Online version: your shifts, leave and days off, with their dates, times and roster codes, and what you’ve said about shift times and codes. Not your name, your ward or the screenshot. There’s no account and no copy anywhere else, so someone who opens the same link sees an empty calendar.</p>
+      <p>Clearing this website’s data in your browser removes all of it. Delete everything, in the Employee Online version’s settings, removes only what that version keeps.</p>
       <p>If you use a personal link that fills in your details, they’re in the link itself. Browsers don’t send that part of a link to the website, but anyone you give the link to can read it.</p>
     </section>
     <section>
-      <h2>What it uses from Google</h2>
+      <h2>Keeping your calendar private</h2>
+      <p>This is about the Employee Online version. Anyone who can use your phone while it’s unlocked can open it, like your photos or notes. You can add a six-digit passcode in its settings. What’s kept is then encrypted, and the app asks for the passcode when it’s opened and after a minute away.</p>
+      <p>A passcode is enough to stop someone who picks up your phone. It isn’t enough to protect a copy of the file from someone with the time and tools to try every number, so don’t post a backup anywhere public. A backup made without a passcode can be read by anyone who has it.</p>
+      <p>Nobody can reset the passcode, including the person who runs the app. If you restore a locked backup, its passcode comes back with it.</p>
+      <p>Both versions are on the same website, so code on one page could read what the other keeps on the same phone. That includes the sign-in code from Google on the PDF version’s page. A passcode covers that too, because what’s kept is encrypted.</p>
+    </section>
+    <section>
+      <h2>What the PDF version uses from Google</h2>
       <p>Nothing, until you press Connect Google Calendar. Google then asks you to allow two things:</p>
       <ul>
         <li><b>Making calendars, and changing the events on them.</b> This only covers calendars the app made. It makes one called “Work shifts”, reads what’s on it, and adds, changes or removes shifts when you press Save. Each one has the shift’s name, times and roster code, a reminder if it isn’t leave, and your workplace if you gave it.</li>
@@ -44,10 +57,11 @@
     </section>
     <section>
       <h2>Other companies</h2>
-      <p>The page is hosted by Netlify, which may show its badge in the corner, and it loads Google’s sign-in code when it opens. Like any website, that gives them technical details such as your IP address and type of browser. See <a href="https://www.netlify.com/privacy/">Netlify’s privacy policy</a> and <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.</p>
+      <p>The app is hosted by Netlify, which may show its badge in the corner. The PDF version also loads Google’s sign-in code when it opens. Like any website, that gives them technical details such as your IP address and type of browser. The badge is Netlify’s own code running on the page, so using the app means trusting Netlify. See <a href="https://www.netlify.com/privacy/">Netlify’s privacy policy</a> and <a href="https://policies.google.com/privacy">Google’s privacy policy</a>.</p>
     </section>
     <section>
       <h2>Deleting everything</h2>
+      <p>For the Employee Online version, use Delete everything in its settings, and delete any backups you made. For the PDF version:</p>
       <ul>
         <li>Delete the “Work shifts” calendar in Google Calendar’s settings.</li>
         <li>Remove the app’s access in <a href="https://myaccount.google.com/connections">your Google account</a>.</li>
@@ -57,12 +71,12 @@
     <section id="terms">
       <h2>Terms</h2>
       <p>The app is free and comes as it is, with no guarantee that it’s right. Compare your shifts with the roster before you rely on them. Only use a roster you’re allowed to have.</p>
-      <p>It doesn’t use AI, and it doesn’t make or change pictures of anyone. It isn’t made by, or connected with, any hospital or Google. The code is public, under the MIT licence.</p>
+      <p>It doesn’t send anything to an AI service, and it doesn’t make or change pictures of anyone. It isn’t made by, or connected with, any hospital, Employee Online or Google. The code is public, under the MIT licence.</p>
     </section>
     <section>
       <h2>Questions</h2>
       <p>Google’s permission window shows an email address for questions about the app. You can also <a href="https://github.com/AndrewM8520/roster-logger/issues">ask on GitHub</a>, but that’s public, so never post a roster or anyone’s name there.</p>
-      <p class="hint">Last updated 27 December 2026. Any change to what the app does with your information will be written here first.</p>
+      <p class="hint">Last updated 31 December 2026. Any change to what the app does with your information will be written here first.</p>
     </section>
   </main>
 </body>

@@ -93,7 +93,29 @@ Send them that link and have them bookmark it. The part after the `#` isn't sent
 but anyone who has the link can read it, so don't post it anywhere public. If they change
 something on the page, their change is kept.
 
-## On an iPhone
+## The Employee Online version
+
+It's the same site with `leopard` on the end, like `https://your-site.netlify.app/leopard`. It
+doesn't use Google, so there's nothing to set up and nobody to add as a test user. On an iPhone:
+
+1. Open the link in Safari, not inside a chat app.
+2. Tap Share, then Add to Home Screen. On newer iPhones, Share is behind the ••• button. Leave
+   **Open as Web App** on.
+3. Open it from the Home Screen, and add the first screenshot there. Do this before adding any,
+   because Safari and the Home Screen app may not share what they keep.
+
+It matters that it's on the Home Screen. Safari
+[deletes what a page keeps](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)
+after seven days of use without a visit to it, and Home Screen apps are counted separately.
+
+To take the screenshot: open View Roster in Employee Online, scroll until the month and every week
+are showing, and take a normal screenshot. The first time, the page asks her to confirm each of her
+shift times. After that it only asks about new ones.
+
+A new version of the site reaches her phone the second time she opens the app after it's deployed,
+because the first time it opens the copy it already has.
+
+## The PDF version on an iPhone
 
 - Open the page in Safari, not inside a chat app, because Google blocks sign-in there. The Google
   window may not open from a home-screen app either. If you add the page to the home screen, turn
