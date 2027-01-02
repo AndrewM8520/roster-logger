@@ -39,6 +39,7 @@ export async function openScreen(file) {
   const title = await read([inkOf(image, {
     left: grid.left, right: grid.right, top: Math.max(0, Math.round(grid.top - grid.wide * 0.42)), bottom: grid.top - Math.round(grid.wide * 0.08), paper: [255, 255, 255],
   }, DIFFERENT)], grid.wide * 0.1);
+  const picked = await readPicked(image, grid, read);
 
   const cells = [];
   const numbers = [];
@@ -63,7 +64,18 @@ export async function openScreen(file) {
       cells.push(cell);
     }
   }
-  return { title: title.text, numbers, cells, weeks: grid.weeks.map(week => cut(canvas, grid, week)) };
+  return { title: title.text, picked, numbers, cells, weeks: grid.weeks.map(week => cut(canvas, grid, week)) };
+}
+
+// The date beside the arrows, like '03 Feb 2027'. A long ward name can be printed over the month, and
+// this is always clear. It's read at two sizes, and they have to agree. '' if it isn't there.
+async function readPicked(image, { left, top, wide }, read) {
+  const at = by => Math.round(wide * by);
+  if (top < at(1.05)) return '';
+  const ink = inkOf(image, { left: left + at(0.62), right: left + at(2.2), top: top - at(1.05), bottom: top - at(0.7), paper: [255, 255, 255] }, 3 * DIFFERENT);
+  const found = [];
+  for (const tall of [0.14, 0.18]) found.push((await read([ink], wide * tall)).text.match(/\b\d\d? [a-z]{3} 20\d\d\b/i)?.[0] ?? '');
+  return found[0] === found[1] ? found[0] : '';
 }
 
 // Gives pieces of ink to Tesseract side by side on one line, at the size it likes

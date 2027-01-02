@@ -63,7 +63,7 @@ export function findGrid(image) {
   const bands = findBands(image);
   for (const bar of bands) {
     const wide = (bar.right - bar.left) / 7;
-    // The bar is thick, and a week is about as tall as a day is wide
+    // The bar is thick. A week is about as tall as a day is wide, or less than half that with nothing on it
     if (bar.bottom - bar.top < wide * 0.04) continue;
     const lines = groups(bar.bottom + 2, image.height - 1, y => share(bar.left + 2, bar.right - 2, x => isLine(pixel(image, x, y))) > 0.93);
     const weeks = [];
@@ -73,7 +73,7 @@ export function findGrid(image) {
       // A phone that has to shrink the page can leave a pale seam between the bar and its own edge.
       // The weekday names are taller than this, so the bar's top half isn't mistaken for all of it.
       if (tall <= wide * 0.04) { top = last + 1; continue; }
-      const edges = tall >= wide * 0.4 && tall <= wide * 1.7 && findColumns(image, bar, top, first - 1);
+      const edges = tall >= wide * 0.3 && tall <= wide * 1.7 && findColumns(image, bar, top, first - 1);
       if (!edges) break;
       weeks.push({ top, bottom: first - 1, edges });
       top = last + 1;
@@ -97,7 +97,7 @@ export function findGrid(image) {
       }))),
     };
   }
-  throw new RosterError('I can’t find the calendar in this picture. Use a screenshot of View Roster on Employee Online, with the days of the week and every week showing.');
+  throw new RosterError('I can’t find the calendar in this picture. Use a screenshot of View Roster on Employee Online, with all seven days and every week showing and nothing open on top.');
 }
 
 // Where the lines between the days are. They can be a little uneven. null if any of them is missing.

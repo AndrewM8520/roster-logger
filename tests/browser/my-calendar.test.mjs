@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { startBrowser } from './open-app.mjs';
 import { DAY, NIGHT, OFF, openLeopard } from './open-leopard.mjs';
-import { D, N } from '../make-screen.mjs';
+import { D, LONG_WARD, N } from '../make-screen.mjs';
 
 let browser;
 before(async () => { browser = await startBrowser(); });
@@ -48,7 +48,8 @@ test('a screenshot is read, checked and saved, and nothing leaves the phone', as
 });
 
 test('on any phone, or as a compressed copy, each day is right or asked about', async () => {
-  const sizes = [{ scale: 1.05 }, { scale: .85 }, { scale: .72 }, { type: 'jpeg', quality: 90 }, { type: 'jpeg', quality: 75 }];
+  const sizes = [{ scale: 1.05 }, { scale: .85 }, { scale: .72 }, { type: 'jpeg', quality: 90 }, { type: 'jpeg', quality: 75 },
+    { ward: LONG_WARD }, { ward: LONG_WARD, scale: 1.05 }, { ward: LONG_WARD, scale: .72 }, { ward: LONG_WARD, type: 'jpeg', quality: 75 }];
   const wrong = await Promise.all(sizes.map(async size => {
     const { page, add } = await open();
     const file = await browser.screenshot(size);
@@ -63,6 +64,17 @@ test('on any phone, or as a compressed copy, each day is right or asked about', 
     return [{ size, problems, shown }];
   }));
   assert.deepEqual(wrong.flat(), []);
+});
+
+test('a ward’s name over the month, weeks with nothing on, and a holiday there are all fine', async () => {
+  const { page, add, press } = await open();
+  await add(await browser.screenshot({ ward: LONG_WARD, first: '2027-03-29', picked: '2027-03-31' }));
+  assert.equal(await page.innerText('#roster-title'), '29 March to 25 April 2027');
+  await press('Cancel');
+  const file = await browser.screenshot({ ward: LONG_WARD, first: '2027-02-01', cells: ` | | | | | | |D 08:00 - 16:30|A 08:00 - 16:30| | | | | | | | | | | | | | | | | | | `, holidays: { '2027-02-23': 'Made Up Day' } });
+  await add(file);
+  assert.equal(await page.innerText('#roster-title'), '1 to 28 February 2027');
+  assert.deepEqual((await page.locator('.question legend').allInnerTexts()).map(t => t.replace(/\s/g, ' ')), ['Day shift, 8 am to 4:30 pm', '“A, 8 am to 4:30 pm” on Tue 9 Feb']);
 });
 
 test('a day that can’t be read is asked about, and becomes a question mark if it’s left', async () => {
@@ -129,7 +141,8 @@ test('pictures it can’t trust are refused with a reason, and nothing saved is 
   const refused = async (file, words) => { await add(file); assert.match(await page.innerText('.problem'), words); assert.equal(await page.locator('.calendar').count(), 0); };
   await refused(await browser.screenshot({ scale: .5 }), /too small to read safely/);
   await refused(await browser.screenshot({ cutOff: true }), /can’t see the bottom of the calendar/);
-  await refused(await browser.screenshot({ title: 'My roster' }), /can’t read the month/);
+  await refused(await browser.screenshot({ popUp: true }), /nothing open on top|can’t see the bottom/);
+  await refused(await browser.screenshot({ title: 'My roster', picked: '' }), /can’t read the month/);
   await refused(await browser.screenshot({ title: 'March 2027' }), /don’t fit the month/);
   await refused({ name: 'cat.png', mimeType: 'image/png', buffer: await page.screenshot() }, /can’t find the calendar/);
   await refused({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') }, /can’t open that picture/);

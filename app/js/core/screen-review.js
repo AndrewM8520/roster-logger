@@ -20,8 +20,8 @@ const CODES = {
 
 export const timesKey = ({ code, times }) => `${code} ${times.start}-${times.end}`;
 
-export function readScreenshot({ title, numbers, cells }) {
-  const roster = { dates: datesOf(title, numbers), cells: cells.map(boxes => boxes.map(readBox)) };
+export function readScreenshot({ title, picked = '', numbers, cells }) {
+  const roster = { ...datesOf(title, picked, numbers), cells: cells.map(boxes => boxes.map(readBox)) };
   const open = roster.cells.flat().filter(box => !box.covered);
   if (open.length > 2 && open.filter(box => box.clear).length < open.length / 2) {
     throw new RosterError('I can’t read most of the shifts in this picture. Turn your phone sideways so the calendar is bigger, then take another.');
@@ -33,23 +33,32 @@ export function readScreenshot({ title, numbers, cells }) {
 // months fits the numbers, so this proves the dates, the year and the weekdays. Each week has
 // its seven numbers run together, read twice, like ['28293031123', '28293031123']. A digit or two
 // can be misread, because the wrong week would differ in far more than that.
-function datesOf(title, numbers) {
+// A long ward name can be printed over the months. Then it's the date picked at the top, which is
+// one of the days showing, along with any month that can still be read.
+// unsure: the months and the date could both be read, and they don't agree.
+function datesOf(title, picked, numbers) {
   const months = [...title.matchAll(/([a-z]{3,9})\.?\s+(20\d\d)/gi)]
-    .map(([, name, year]) => ({ year: Number(year), month: MONTHS.indexOf(name.slice(0, 3).toUpperCase()) })).filter(m => m.month >= 0);
-  if (!months.length) throw new RosterError('I can’t read the month above the calendar. Take the screenshot with the month and year showing.');
-  const [from, to] = [months[0], months.at(-1)];
+    .map(([, name, year]) => monthOf(name, year)).filter(Boolean);
+  const [, day, name, year] = picked.match(/^(\d\d?) ([a-z]{3}) (20\d\d)$/i) ?? [];
+  const on = day && monthOf(name, year) ? isoDate(Number(year), monthOf(name, year).month, Number(day)) : null;
+  if (!months.length && !on) throw new RosterError('I can’t read the month above the calendar. Take the screenshot with the date, the month and the year showing.');
+
   const within = (iso, { year, month }) => iso.slice(0, 7) === `${year}-${String(month + 1).padStart(2, '0')}`;
-  for (let day = 1; day <= 31; day++) {
-    const first = isoDate(from.year, from.month, day);
-    if (!first || weekday(first) !== 'MON') continue;
-    const dates = Array.from({ length: numbers.length * 7 }, (_, i) => addDays(first, i));
-    const fits = numbers.every((tries, week) => {
-      const expected = dates.slice(week * 7, week * 7 + 7).map(iso => Number(iso.slice(8))).join('');
-      return tries.some(read => slips(read, expected) <= 2);
-    });
-    if (fits && within(dates.at(-1), to)) return dates;
-  }
+  const from = first => Array.from({ length: numbers.length * 7 }, (_, i) => addDays(first, i));
+  const fits = dates => weekday(dates[0]) === 'MON' && numbers.every((tries, week) => {
+    const expected = dates.slice(week * 7, week * 7 + 7).map(iso => Number(iso.slice(8))).join('');
+    return tries.some(read => slips(read, expected) <= 2);
+  });
+  const starts = months.length ? Array.from({ length: 31 }, (_, i) => isoDate(months[0].year, months[0].month, i + 1)).filter(Boolean) : [];
+  const printed = starts.map(from).find(dates => fits(dates) && within(dates.at(-1), months.at(-1)));
+  if (printed) return { dates: printed, unsure: Boolean(on) && !printed.includes(on) };
+  const around = on && from(addDays(on, 1 - numbers.length * 7)).map(from).find(dates => fits(dates) && months.every(m => dates.some(iso => within(iso, m))));
+  if (around) return { dates: around, unsure: false };
   throw new RosterError('The day numbers don’t fit the month above the calendar, so I can’t tell which day a shift is on. Take the screenshot again.');
+}
+function monthOf(name, year) {
+  const month = MONTHS.indexOf(name.slice(0, 3).toUpperCase());
+  return month < 0 ? null : { month, year: Number(year) };
 }
 
 function readBox({ text, sure, again, paper, covered }) {
@@ -72,7 +81,7 @@ const named = ({ code, times }) => (times ? `${code}, ${timeRange(times)}` : cod
 // seen: what this person has already said, on this device: shift times that are right, and what an
 // unknown code is. Two readings of a blurry picture can make the same mistake, so times that are
 // new get checked by a person.
-export function reviewScreenshot({ dates, cells }, answers = {}, today = dates[0], seen = []) {
+export function reviewScreenshot({ dates, cells, unsure = false }, answers = {}, today = dates[0], seen = []) {
   const { questions, ask } = asker(answers);
   const notes = [];
   const clear = cells.flat().filter(box => box.clear);
@@ -83,11 +92,12 @@ export function reviewScreenshot({ dates, cells }, answers = {}, today = dates[0
   const LATER = { value: 'later', label: 'I’ll fill it in later' };
   const later = { code: '', kind: 'none', missed: true };
 
-  // Some years have the same weekdays, so a misread year can fit the day numbers too
-  if (dates.at(-1) < addDays(today, -60) || dates[0] > addDays(today, 200)) {
+  // Some years have the same weekdays, and some months, so a misread one can fit the day numbers too
+  const far = dates.at(-1) < addDays(today, -60) || dates[0] > addDays(today, 200);
+  if (far || unsure) {
     ask({
       id: `year-${dates[0]}`, title: `This is for ${monthName(dates[0])}`, options: CHECKED,
-      text: 'That’s a long way from today, so check the month and year on your screenshot.',
+      text: `${far ? 'That’s a long way from today' : 'The date at the top isn’t one of these days'}, so check the month and year on your screenshot.`,
     });
   }
 
@@ -127,7 +137,7 @@ export function reviewScreenshot({ dates, cells }, answers = {}, today = dates[0
       if (said) remembered.set(`code-${id}`, `${named(box)} counts as ${{ shift: 'a shift', leave: 'leave', none: 'no shift' }[said]}, because you said so before.`);
       const answer = said || ask({
         id: `code-${id}`, date, remember: !known, title: `“${named(box)}” on ${on(b => named(b) === named(box)) || 'one day'}`,
-        text: known?.kind === 'shift' ? 'I can’t see when it starts and finishes, so check Employee Online.' : 'I don’t know this abbreviation, so check Employee Online and choose what it is.',
+        text: known?.kind === 'shift' ? 'I can’t see when it starts and finishes, so check Employee Online.' : 'I don’t know this abbreviation. Tap that day in Employee Online to see what it stands for, then choose what it is.',
         options: [times && { value: 'shift', label: 'A shift' }, known?.kind !== 'shift' && { value: 'leave', label: 'Leave, all day' }, { value: 'none', label: 'Not a shift' }, LATER].filter(Boolean),
       });
       if (!answer) return unknown;

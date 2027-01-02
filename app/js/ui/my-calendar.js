@@ -305,7 +305,7 @@ const savedWords = () => {
   return last ? `Your roster is saved up to ${dayAndDate(last)}.` : '';
 };
 
-const howTo = () => h('p', { class: 'hint' }, 'In Employee Online, open View Roster and scroll until you can see the month and every week. Take a screenshot, then add it here. It’s read on this phone and isn’t uploaded.');
+const howTo = () => h('p', { class: 'hint' }, 'In Employee Online, open View Roster and move the page until you can see the date at the top, all seven days and every week. Take a screenshot, then add it here. It’s read on this phone and isn’t uploaded.');
 const addButton = () => [
   h('label', { class: `file${state.busy ? ' waiting' : ''}` },
     h('input', { id: 'file', type: 'file', accept: 'image/*', disabled: Boolean(state.busy), onchange: event => { const [file] = event.target.files; if (file) chooseFile(file); } }),
