@@ -107,7 +107,7 @@ git clone https://github.com/AndrewM8520/roster-logger.git
 cd roster-logger
 npm ci
 npm start              # http://localhost:8080
-npm run check          # lint and 85 unit tests, a few seconds
+npm run check          # lint and 86 unit tests, a few seconds
 npm run test:browser   # 67 tests in Chrome, about a minute
 ```
 
@@ -177,7 +177,8 @@ gets lost, trying again would leave two, with every shift in both. So it looks f
   printed row next to what it read.
 - Scans and photos of the PDF don't work, because there's no text in them.
 - The Employee Online version has only been tried on two people's screenshots. It knows D, N,
-  DO, ANNUAL and SICK, and asks about any other code. Cancelled shifts haven't been seen yet.
+  DO, ANNUAL, SICK and A (an education day, if it starts in the morning), and asks about any other
+  code. Cancelled shifts haven't been seen yet.
 - It can only see overlaps in its own calendar, not in the person's other ones.
 - With a PDF, shift times are the same every time: 7 am to 7:30 pm, and 7 pm to 7:30 am. A
   screenshot has its own times. In Google Calendar they're Sydney time.

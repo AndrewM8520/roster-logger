@@ -12,10 +12,12 @@ const SURE = 70;    // out of 100. Clean words come out at 80 or more
 
 // What the codes mean. Anything else is asked about, never guessed. The times are printed, so
 // they always come from the screenshot. timed: whether it has them. Sick leave can, for the part of
-// the day it covers, but there's no shift on it.
+// the day it covers, but there's no shift on it. fits: which times it's known for. On some wards A is
+// an afternoon shift, so one that starts later than the morning is asked about.
 const CODES = {
   D: { kind: 'shift', timed: [true], shift: 'day', title: 'Day shift', looks: isGreen, colour: 'green' },
   N: { kind: 'shift', timed: [true], shift: 'night', title: 'Night shift', looks: isGreen, colour: 'green' },
+  A: { kind: 'shift', timed: [true], fits: ({ start }) => start < '12:00', shift: 'day', title: 'Education day', looks: isGreen, colour: 'green' },
   DO: { kind: 'none', timed: [false], looks: isGrey, colour: 'grey' },
   ANNUAL: { kind: 'allDay', timed: [false], title: 'Annual leave', looks: isBrown, colour: 'light brown' },
   SICK: { kind: 'allDay', timed: [true, false], title: 'Sick leave', looks: isBrown, colour: 'light brown' },
@@ -165,7 +167,8 @@ export function reviewScreenshot({ dates, cells, unsure = '' }, answers = {}, to
 
   function meaning(box, date) {
     const { code, times, paper } = box;
-    const known = Object.hasOwn(CODES, code) ? CODES[code] : null;
+    const listed = Object.hasOwn(CODES, code) ? CODES[code] : null;
+    const known = listed?.fits && times && !listed.fits(times) ? null : listed;
     const id = `${code}-${times ? `${times.start}-${times.end}` : ''}`;
     const unknown = { code, kind: 'unknown' };
     const out = { code, kind: 'none' };
