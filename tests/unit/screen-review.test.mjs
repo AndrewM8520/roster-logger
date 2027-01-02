@@ -10,10 +10,10 @@ const D = box('D 07:00 - 19:30');
 const N = box('N 19:00 - 07:30');
 const SEEN = ['D 07:00-19:30', 'N 19:00-07:30'];
 // What services/screen.js gives back for a roster starting on this Monday, with these things on it
-function read(days = {}, { first = '2027-01-18', weeks = 4, title = 'WARD 1 January 2027 — February 2027', numbers } = {}) {
+function read(days = {}, { first = '2027-01-18', weeks = 4, title = 'WARD 1 January 2027 — February 2027', picked, numbers } = {}) {
   const dates = Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i));
   const digits = i => dates.slice(i * 7, i * 7 + 7).map(d => Number(d.slice(8))).join('');
-  return { title, numbers: numbers ?? Array.from({ length: weeks }, (_, i) => [digits(i), digits(i)]), cells: dates.map((_, i) => [days[i] ?? []].flat()) };
+  return { title, picked, numbers: numbers ?? Array.from({ length: weeks }, (_, i) => [digits(i), digits(i)]), cells: dates.map((_, i) => [days[i] ?? []].flat()) };
 }
 const check = (days, answers, seen = SEEN) => reviewScreenshot(readScreenshot(read(days)), answers, '2027-01-18', seen);
 const kinds = result => result.days.map((d, i) => [i, d.kind]).filter(([, kind]) => kind !== 'none').map(p => p.join(' '));
@@ -36,12 +36,49 @@ test('dates that can’t be proved are refused', () => {
   refuse({ numbers: [[], [], [], []] }, /don’t fit the month/);
 });
 
-test('no Monday in two years of rosters could be mistaken for another', () => {
+test('the date at the top proves the month when a ward’s name is printed over it', () => {
+  const over = { title: 'MADE UP HOSPITAL Ward 1AZFBebruary 2027', first: '2027-02-01' };
+  for (const picked of ['01 Feb 2027', '03 Feb 2027', '28 Feb 2027']) {
+    const { dates, unsure } = readScreenshot(read({}, { ...over, picked }));
+    assert.deepEqual([dates[0], unsure], ['2027-02-01', ''], picked);
+  }
+  assert.equal(readScreenshot(read({}, { title: '', first: '2026-12-21', picked: '4 Jan 2027' })).dates[0], '2026-12-21');
+  // Only the second of two months can be read
+  const half = { title: 'MADE UP HOSPITAL Ward 1AMrzBch 2027 — April 2027', first: '2027-03-29' };
+  for (const picked of ['31 Mar 2027', '']) assert.deepEqual([readScreenshot(read({}, { ...half, picked })).dates[0], readScreenshot(read({}, { ...half, picked })).unsure], ['2027-03-29', '']);
+  assert.throws(() => readScreenshot(read({}, { ...half, title: 'Mrzch 2027 — June 2027', picked: '31 Mar 2027' })), /don’t fit the month/);   // a month that isn't there
+  const refuse = (picked, words) => assert.throws(() => readScreenshot(read({}, { ...over, picked })), words);
+  refuse('', /can’t read the month/);
+  refuse('31 Feb 2027', /can’t read the month/);
+  refuse('03 Fex 2027', /can’t read the month/);
+  refuse('03 Jan 2027', /don’t fit the month/);
+  refuse('03 Feb 2026', /don’t fit the month/);
+});
+
+test('if the month and the date at the top don’t agree, it’s asked about', () => {
+  // March has the same day numbers as February in 2027, so they can't settle it
+  const ids = (picked, title = 'February 2027') => reviewScreenshot(readScreenshot(read({ 0: D }, { title, first: '2027-02-01', picked })), {}, '2027-01-18', SEEN).questions;
+  assert.deepEqual([ids(''), ids('03 Feb 2027')], [[], []]);
+  assert.deepEqual(ids('03 Mar 2027').map(q => [q.id, q.title]), [['year-2027-02-01', 'This is for February 2027']]);
+  assert.match(ids('03 Mar 2027')[0].text, /The date at the top isn’t one of these days/);
+  // The same if the date is all there is, unless the end of the month's name can be seen
+  assert.deepEqual(ids('03 Feb 2027', 'Ward 1AZFBebruary 2027'), []);
+  assert.match(ids('03 Feb 2027', 'Ward 1AZ')[0].text, /The ward’s name covers the month/);
+  assert.match(ids('03 Mar 2027', 'Ward 1AZFBebruary 2027')[0].title, /This is for March 2027/);   // a date that was misread
+  const january = reviewScreenshot(readScreenshot(read({ 0: D }, { title: 'Ward 1AZ', picked: '20 Jan 2027' })), {}, '2027-01-18', SEEN);
+  assert.deepEqual(january.questions, []);   // only October has these numbers too, and it's too far away
+  // December has September's numbers, and its name ends the same way
+  const autumn = title => readScreenshot(read({}, { title, first: '2027-09-06', weeks: 2, picked: '08 Sep 2027' })).unsure;
+  assert.deepEqual([autumn('September 2027'), autumn('Ward 1Atember 2027')], ['', 'The ward’s name covers the month']);
+});
+
+test('no Monday in three years of rosters could be mistaken for another', () => {
   const title = iso => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  for (let first = '2026-12-07'; first < '2028-12-31'; first = addDays(first, 7)) {
-    for (const weeks of [2, 4]) {
-      const both = `${title(first)} — ${title(addDays(first, weeks * 7 - 1))}`;
-      assert.equal(readScreenshot(read({}, { first, weeks, title: both })).dates[0], first);
+  for (let first = '2025-12-29'; first < '2028-12-31'; first = addDays(first, 7)) {
+    for (const weeks of [2, 4, 5, 6]) {
+      const [from, to] = [title(first), title(addDays(first, weeks * 7 - 1))];
+      // With a ward's name over the first month, only the last can be read, and the other way round
+      for (const words of [`${from} — ${to}`, `WARD 1xyz — ${to}`, `${from} — xyz`]) assert.equal(readScreenshot(read({}, { first, weeks, title: words })).dates[0], first, `${first} ${weeks} ${words}`);
     }
   }
 });
@@ -111,6 +148,21 @@ test('an unknown code is asked about once, whatever it looks like', () => {
   assert.equal(done.ready, true);
 });
 
+test('leave is known, and has no shift on it', () => {
+  const BROWN = [187, 183, 156];
+  const annual = box('ANNUAL', { again: '', paper: BROWN });
+  const sick = box('SICK 07:30 - 23:59', { paper: BROWN });
+  const result = check({ 0: annual, 1: sick, 4: { ...annual, long: true }, 5: { ...annual, long: true } });
+  assert.deepEqual([result.questions, result.ready], [[], true]);
+  assert.deepEqual(result.days.filter(d => d.kind !== 'none').map(d => [d.date, d.kind, d.title, d.times]), [
+    ['2027-01-18', 'allDay', 'Annual leave', undefined], ['2027-01-19', 'allDay', 'Sick leave', undefined], ['2027-01-22', 'allDay', 'Annual leave', undefined], ['2027-01-23', 'allDay', 'Annual leave', undefined],
+  ]);
+  // Part of a day, another colour, or times on a bar over several days: all of them are asked about
+  assert.match(check({ 0: box('ANNUAL 07:00 - 11:00', { paper: BROWN }) }).questions[0].text, /doesn’t usually have times/);
+  assert.match(check({ 0: box('ANNUAL', { again: '' }) }).questions[0].title, /ANNUAL isn’t light brown/);
+  assert.deepEqual(check({ 0: { ...sick, long: true }, 1: { ...sick, long: true } }).questions.map(q => q.id), ['read-2027-01-18', 'read-2027-01-19']);
+});
+
 test('what an unknown code is only has to be said once', () => {
   const E = box('E 13:00 - 21:30', { paper: ORANGE });
   const seen = [...SEEN, 'code-E-13:00-21:30=shift'];
@@ -126,6 +178,12 @@ test('any code can be left for later, which is never a day off', () => {
   const left = check({ 0: E, 3: E }, { 'code-E-13:00-21:30': 'later' });
   assert.deepEqual([left.ready, left.days[0].missed, left.days[3].missed], [true, true, true]);
   assert.match(left.notes.join(), /Mon 18 Jan and Thu 21 Jan will have a question mark/);
+});
+
+test('a roster with an odd number of weeks is checked, in case one is hidden', () => {
+  const ids = weeks => reviewScreenshot(readScreenshot(read({ 0: D }, { weeks, title: 'January 2027' })), {}, '2027-01-18', SEEN).questions.map(q => q.title);
+  assert.deepEqual([ids(1), ids(2)], [['I can only see 1 week, up to Sun 24 Jan'], []]);
+  assert.match(reviewScreenshot(readScreenshot(read({}, { weeks: 3 })), {}, '2027-01-18', SEEN).questions[0].title, /3 weeks, up to Sun 7 Feb/);
 });
 
 test('a roster for a long way from today is checked, in case the year was misread', () => {

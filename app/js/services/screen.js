@@ -39,6 +39,7 @@ export async function openScreen(file) {
   const title = await read([inkOf(image, {
     left: grid.left, right: grid.right, top: Math.max(0, Math.round(grid.top - grid.wide * 0.42)), bottom: grid.top - Math.round(grid.wide * 0.08), paper: [255, 255, 255],
   }, DIFFERENT)], grid.wide * 0.1);
+  const picked = await readPicked(image, grid, read);
 
   const cells = [];
   const numbers = [];
@@ -50,20 +51,39 @@ export async function openScreen(file) {
     const tries = [];
     for (const gap of [20, 45]) if (printed.length) tries.push((await read(printed.map(n => inkOf(image, n)), printed[0].bottom - printed[0].top, '0123456789 ', gap)).text.replace(/\s/g, ''));
     numbers.push(tries);
-    for (const { boxes } of found) {
+    for (const [day, { boxes }] of found.entries()) {
       const cell = [];
-      for (const { lines, paper, covered } of boxes) {
+      for (const { top, bottom, lines, paper, covered, joined } of boxes) {
+        // A bar over several days only has its words on the first of them
+        const start = joined ? found[day - 1].boxes.findIndex(b => b.top < bottom && b.bottom > top) : -1;
+        if (start >= 0) {
+          const first = cells.at(-1)[start];
+          first.long = true;
+          cell.push({ ...first, covered: covered || first.covered });
+          continue;
+        }
         const words = lines.slice(0, 2).map(part => inkOf(image, part));
         const tall = lines.length && lines[0].bottom - lines[0].top;
         const { text, sure } = lines.length ? await read(words, tall) : { text: '', sure: 0 };
         // The times are read a second time by themselves, and the two have to agree
         const again = words[1] ? (await read([words[1]], tall, '0123456789:-')).text : '';
-        cell.push({ text, sure, again, paper, covered });
+        cell.push({ text, sure: lines.length > 2 ? 0 : sure, again, paper, covered, long: false });   // a third line has never been seen
       }
       cells.push(cell);
     }
   }
-  return { title: title.text, numbers, cells, weeks: grid.weeks.map(week => cut(canvas, grid, week)) };
+  return { title: title.text, picked, numbers, cells, weeks: grid.weeks.map(week => cut(canvas, grid, week)) };
+}
+
+// The date beside the arrows, like '03 Feb 2027'. A long ward name can be printed over the month, and
+// this is always clear. It's read at two sizes, and they have to agree. '' if it isn't there.
+async function readPicked(image, { left, top, wide }, read) {
+  const at = by => Math.round(wide * by);
+  if (top < at(1.05)) return '';
+  const ink = inkOf(image, { left: left + at(0.62), right: left + at(2.2), top: top - at(1.05), bottom: top - at(0.7), paper: [255, 255, 255] }, 3 * DIFFERENT);
+  const found = [];
+  for (const tall of [0.14, 0.18]) found.push((await read([ink], wide * tall)).text.match(/^\W*(\d\d? [a-z]{3} 20\d\d)\b/i)?.[1] ?? '');
+  return found[0] === found[1] ? found[0] : '';
 }
 
 // Gives pieces of ink to Tesseract side by side on one line, at the size it likes

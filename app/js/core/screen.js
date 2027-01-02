@@ -4,6 +4,7 @@
 import { RosterError } from './roster.js';
 
 export const DIFFERENT = 40;   // out of 255. Less than this could just be a picture's compression
+const SHADED = 8;   // the same, but for a big area, where compression hardly shows
 
 const pixel = ({ width, data }, x, y) => { const i = (y * width + x) * 4; return [data[i], data[i + 1], data[i + 2]]; };
 const spread = ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b);
@@ -17,6 +18,7 @@ const BREAK = 3;   // dots. A picture that's been compressed can have small gaps
 const isHoliday = ([r, g, b]) => b > r + 25 && b > g + 12;
 export const isGreen = ([r, g, b]) => g > r + 25 && g > b + 25;
 export const isGrey = p => spread(p) <= 16;
+export const isBrown = ([r, g, b]) => Math.abs(r - g) <= 16 && Math.min(r, g) > b + 15 && Math.max(r, g) < 225;
 
 // Neighbouring numbers that pass a test, as [first, last] pairs
 function groups(from, to, test) {
@@ -63,7 +65,7 @@ export function findGrid(image) {
   const bands = findBands(image);
   for (const bar of bands) {
     const wide = (bar.right - bar.left) / 7;
-    // The bar is thick, and a week is about as tall as a day is wide
+    // The bar is thick. A week is about as tall as a day is wide, or less than half that with nothing on it
     if (bar.bottom - bar.top < wide * 0.04) continue;
     const lines = groups(bar.bottom + 2, image.height - 1, y => share(bar.left + 2, bar.right - 2, x => isLine(pixel(image, x, y))) > 0.93);
     const weeks = [];
@@ -73,7 +75,7 @@ export function findGrid(image) {
       // A phone that has to shrink the page can leave a pale seam between the bar and its own edge.
       // The weekday names are taller than this, so the bar's top half isn't mistaken for all of it.
       if (tall <= wide * 0.04) { top = last + 1; continue; }
-      const edges = tall >= wide * 0.4 && tall <= wide * 1.7 && findColumns(image, bar, top, first - 1);
+      const edges = tall >= wide * 0.3 && tall <= wide * 1.7 && findColumns(image, bar, top, first - 1);
       if (!edges) break;
       weeks.push({ top, bottom: first - 1, edges });
       top = last + 1;
@@ -81,23 +83,31 @@ export function findGrid(image) {
     if (!weeks.length) continue;
     if (wide < SMALLEST) throw new RosterError('This picture is too small to read safely. Choose the screenshot itself from your photos, not a copy that was sent in a chat.');
 
-    // If the sides carry on below the last line, there's another week that isn't all in the picture
-    const below = Math.min(image.height - 1, top + Math.round(wide * 0.1));
-    const carriesOn = [bar.left, bar.right].some(edge => [-1, 0, 1, 2].some(d => {
+    // If the sides carry on below the last line, or the picture ends there, there could be another week
+    const below = top + Math.max(3, Math.round(wide * 0.03));
+    const carriesOn = below >= image.height || [bar.left, bar.right].some(edge => [-1, 0, 1, 2].some(d => {
       const x = Math.min(image.width - 1, Math.max(0, edge + d));
-      return share(top, below, y => isLine(pixel(image, x, y))) > 0.9;
+      return share(top + 1, below, y => isLine(pixel(image, x, y))) === 1;
     }));
-    if (carriesOn) throw new RosterError('I can’t see the bottom of the calendar, so a week could be missing. Scroll until every week is showing, take another screenshot, and choose it straight from your photos.');
+    if (carriesOn) throw new RosterError('I can’t see the bottom of the calendar, so a week could be missing. Close anything that’s open on top, move the page until every week is showing, then take another screenshot.');
 
     const barTop = bands.find(b => b.top <= bar.top && b.top > bar.top - wide * 0.6 && Math.abs(b.left - bar.left) <= 3 && Math.abs(b.right - bar.right) <= 3).top;
     return {
       left: bar.left, right: bar.right, top: barTop, wide,
       weeks: weeks.map(week => Array.from({ length: 7 }, (_, i) => ({
         left: week.edges[i] + 3, right: week.edges[i + 1] - 3, top: week.top, bottom: week.bottom,
+        joins: i ? groups(week.top, week.bottom, y => isBar(image, week.edges[i], y, wide)) : [],
       }))),
     };
   }
-  throw new RosterError('I can’t find the calendar in this picture. Use a screenshot of View Roster on Employee Online, with the days of the week and every week showing.');
+  throw new RosterError('I can’t find the calendar in this picture. Use a screenshot of View Roster on Employee Online, with all seven days and every week showing and nothing open on top.');
+}
+
+// Leave for several days is one bar, drawn over the lines between them
+function isBar(image, x, y, wide) {
+  const reach = Math.max(4, Math.round(wide * 0.05));
+  const middle = pixel(image, x, y);
+  return Math.min(...middle) < 215 && [-reach, reach].every(by => apart(pixel(image, x + by, y), middle) <= 12);
 }
 
 // Where the lines between the days are. They can be a little uneven. null if any of them is missing.
@@ -109,7 +119,8 @@ function findColumns(image, { left, right }, top, bottom) {
     const near = Math.round(left + wide * i);
     let best = { x: null, share: 0.85 };
     for (let x = near - reach; x <= near + reach; x++) {
-      const line = share(top, bottom, y => isLine(pixel(image, x, y)));
+      const barred = share(top, bottom, y => isBar(image, x, y, wide));
+      const line = barred < 0.7 ? share(top, bottom, y => isLine(pixel(image, x, y))) / (1 - barred) : 0;
       if (line > best.share) best = { x, share: line };
     }
     if (best.x === null) return null;
@@ -127,7 +138,8 @@ function commonest(image, { left, right, top, bottom }) {
   return [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0].split(',').map(c => Number(c) * 8 + 4);
 }
 
-// What's in one day's square: where its number is, and each coloured box
+// What's in one day's square: where its number is, and each coloured box. joined: it's a bar that
+// started on an earlier day.
 export function readCell(image, cell, wide) {
   const paper = commonest(image, { ...cell, bottom: cell.top + Math.max(2, Math.round(wide * 0.04)) });
   const inked = (x, y) => apart(pixel(image, x, y), paper) > DIFFERENT;
@@ -138,20 +150,28 @@ export function readCell(image, cell, wide) {
   const boxes = groups(cell.top, cell.bottom, y => share(cell.left, cell.right, x => inked(x, y)) > 0.7)
     .filter(([top, bottom]) => bottom - top > wide * 0.12)
     .map(([top, bottom]) => readBox(image, cell, wide, top, bottom, inked));
-  if (!boxes.length && number) boxes.push(...somethingElse(image, cell, wide, number, paper));
+  if (number) boxes.push(...somethingElse(image, cell, wide, number, paper, boxes));
   return { number, boxes };
 }
 
-// Writing on a day that has no box I'd recognise, like one with a very pale colour. It can't be
-// read, but it can't be called a day off either. A holiday's name by itself doesn't count.
-function somethingElse(image, cell, wide, number, paper) {
-  let [dark, blue, top, bottom] = [0, 0, null, null];
-  for (let y = number.bottom + Math.round(wide * 0.04); y <= cell.bottom; y++) for (let x = cell.left; x <= cell.right; x++) {
+// Anything else on the day that isn't a box I'd recognise, like one with a very pale colour, or words
+// with no box. It can't be read, but the day can't be called a day off either, or said to have only
+// one thing on it. A holiday's name by itself doesn't count. Icons hang a little way out of a box.
+// It also finds the next week's numbers, if something hid the line between two weeks.
+function somethingElse(image, cell, wide, number, paper, boxes) {
+  const icons = wide * 0.14;
+  const free = [];
+  for (let y = number.bottom + Math.round(wide * 0.04); y <= cell.bottom; y++) if (!boxes.some(b => y > b.top - wide * 0.08 && y < b.bottom + icons)) free.push(y);
+  let [dark, blue, shaded] = [0, 0, 0];
+  for (const y of free) for (let x = cell.left; x <= cell.right; x++) {
     const p = pixel(image, x, y);
+    const difference = apart(p, paper);
+    if (difference > SHADED) shaded++;
     if (isHoliday(p)) blue++;
-    else if (apart(p, paper) > 2.5 * DIFFERENT) { dark++; top ??= y; bottom = y; }
+    else if (difference > 2.5 * DIFFERENT) dark++;
   }
-  return dark > wide * 0.4 && dark > blue ? [{ left: cell.left, right: cell.right, top, bottom, paper, lines: [], covered: false }] : [];
+  const area = wide * wide * 0.12;   // a box is about a third of a day, and a holiday's name covers far less
+  return (dark > wide * 0.4 && dark > blue) || shaded > area ? [{ left: cell.left, right: cell.right, top: free[0], bottom: free.at(-1), paper, lines: [], covered: false }] : [];
 }
 
 function readBox(image, cell, wide, top, bottom, inked) {
@@ -167,7 +187,8 @@ function readBox(image, cell, wide, top, bottom, inked) {
     .filter(([a, b]) => b - a >= wide * 0.04)
     .map(([a, b]) => ({ ...inside, top: a, bottom: b, paper }));
   const covered = lines.length > 0 && share(lines[0].top, lines.at(-1).bottom, y => share(inside.left, inside.right, x => isHoliday(pixel(image, x, y))) > 0.01) > 0.1;
-  return { ...inside, paper, lines, covered };
+  const joined = cell.joins.some(([a, b]) => a <= middle && b >= middle);
+  return { ...inside, paper, lines, covered, joined };
 }
 
 // One line of words as black on white, with any holiday taken out. faintest leaves out paler things,

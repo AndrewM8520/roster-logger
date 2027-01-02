@@ -44,8 +44,9 @@ async function follow(file) {
 await follow('js/ui/my-calendar.js');
 const files = ['leopard.html', 'leopard.webmanifest', 'css/style.css', 'icon-leopard.svg', 'icon-leopard-180.png', ...[...scripts].sort(),
   ...(await readdir(`${root}app/art/leopard`)).sort().map(name => `art/leopard/${name}`), ...['mali-700', 'nunito-500', 'nunito-700'].map(name => `vendor/${name}.woff2`)];
-// The version changes when any of them does, and that's what makes a phone fetch them again
+// The version changes when any of them does, and that's what makes a phone fetch them again. The
+// headers are kept with them, so they count too.
 const hash = createHash('sha256');
-for (const file of [...files, 'leopard-sw.js']) hash.update(file).update(await readFile(`${root}app/${file}`));
+for (const file of [...files, 'leopard-sw.js', '_headers']) hash.update(file).update(await readFile(`${root}app/${file}`));
 await writeFile(`${out}leopard-files.js`, `self.FILES = ${JSON.stringify({ version: hash.digest('hex').slice(0, 16), files })};\n`);
 console.log(`Listed ${files.length} files for leopard.html to keep`);

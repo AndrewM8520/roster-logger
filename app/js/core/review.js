@@ -68,6 +68,13 @@ export function review(roster, row, answers = {}, today = roster.dates[0], newPe
     });
   }
 
+  const besideIsCode = Boolean(row.beside && readCode(row.beside));
+  if (besideIsCode) {
+    ask({
+      id: 'beside', options: CHECKED, title: `“${row.beside}” is before the first date on your row`,
+      text: `It could be a shift, so I haven’t used it. Check that the roster starts on ${dayAndDate(roster.dates[0])}.`,
+    });
+  }
   if (row.emptyTwin) {
     ask({
       id: 'twin', options: CHECKED, title: `${row.name} is on this roster twice`,
@@ -122,7 +129,7 @@ export function review(roster, row, answers = {}, today = roster.dates[0], newPe
   });
 
   if (roster.blankPages.length) notes.push(`There’s nothing I can read on page ${list(roster.blankPages.map(String))}. If it isn’t blank on paper, check it for your name.`);
-  if (row.beside) notes.push(`“${row.beside}” is written beside your name.`);
+  if (row.beside && !besideIsCode) notes.push(`“${row.beside}” is written beside your name.`);
   if (addDays(roster.dates.at(-1), 1) < today) notes.push(`This roster finished on ${dayAndDate(roster.dates.at(-1))}.`);
 
   return {

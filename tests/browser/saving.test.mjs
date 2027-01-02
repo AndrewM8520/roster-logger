@@ -117,9 +117,103 @@ test('a reissued roster changes only what she agrees to', async () => {
   await pick('extra-', 'Remove it');
   assert.match(await page.innerText('.save'), /1 to add, 1 to change, 1 to remove/);
   await save();
-  assert.match(await page.innerText('.result'), /Saved and checked/);
+  assert.match(await page.innerText('.result'), /Saved and checked[\s\S]*it matches the roster/);
   const live = google.events().filter(e => e.status !== 'cancelled').map(e => `${e.start.dateTime.slice(5, 13)} ${e.summary}`).sort();
   assert.deepEqual(live, ['01-22T19 HDU Night', '01-24T07 HDU Day', '01-27T07 ICU Day', '01-28T19 HDU Night', '01-29T19 HDU Night', '01-30T19 HDU Night']);
+});
+
+test('it doesn’t say the calendar matches the roster when she kept something different', async () => {
+  const google = fakeGoogle();
+  const first = await browser.open({ google });
+  await first.choose(); await first.connect(); await first.save();
+  const { page, choose, connect, save, pick } = await browser.open({ google });
+  await choose({ cells: cellsFrom('off|off| | |N^| |D^| | |D|N^|N^|N^| ') });
+  await connect();
+  await pick('changed-', 'Keep my calendar');
+  await pick('extra-', 'Keep it');
+  await save();
+  const words = await page.innerText('.result');
+  assert.match(words, /this is all there\. I left 2 other days the way you said/);
+  assert.doesNotMatch(words, /matches the roster/);
+});
+
+// The shifts went in, but the answer to "what's there now?" never came back
+const savedButNotReadBack = async open => {
+  let saved = false;
+  open.google.failWhen = r => { if (r.method === 'POST' && r.path.endsWith('/events')) saved = true; return saved && r.method === 'GET' && 403; };
+  await open.save();
+  open.google.failWhen = null;
+};
+
+test('after a save is cut off, the calendar is looked at again before anything else', async () => {
+  const open = await browser.open();
+  const { page, google, choose, connect, save, pick } = open;
+  await choose({ cells: cellsFrom('D|X| | |D|D| | | | |N|N|N| '), mine: { hours: '84' } });
+  await pick('code-', 'ICU Day');
+  await connect();
+  await savedButNotReadBack(open);
+  assert.match(await page.innerText('.save'), /may already be in your calendar/);
+  await pick('code-', 'Leave it out');   // a change of mind, with the shift already in there
+  await page.click('#go:has-text("Look at my calendar again")');
+  await page.waitForSelector('[data-question^="extra-"]');
+  await pick('extra-', 'Remove it');
+  assert.match(await page.innerText('.save'), /1 to remove/);
+  await save();
+  assert.match(await page.innerText('.result'), /it matches the roster/);
+  assert.equal(google.events().find(e => e.id === 'rl20270119').status, 'cancelled');
+  assert.equal(google.calendars.length, 2);
+});
+
+test('two tabs open the first time still make one calendar, with each shift once', async () => {
+  const google = fakeGoogle();
+  const [first, second] = [await browser.open({ google }), await browser.open({ google })];
+  for (const tab of [first, second]) { await tab.choose(); await tab.connect(); }
+  await first.save();
+  await second.page.click('#go');
+  await second.page.waitForSelector('.save:has-text("nothing to add")');
+  assert.equal(google.calendars.length, 2);   // her own, and this one
+  assert.equal(google.events().length, 6);
+});
+
+test('a calendar made by another tab for a different fortnight is used without asking', async () => {
+  const google = fakeGoogle();
+  const [first, second] = [await browser.open({ google }), await browser.open({ google })];
+  await first.choose(); await first.connect();
+  await second.choose({ first: '2027-02-01' }); await second.connect();
+  await first.save(); await second.save();
+  assert.match(await second.page.innerText('.result'), /Saved and checked/);
+  assert.equal(google.calendars.length, 2);
+  assert.equal(google.events().length, 12);
+});
+
+test('a calendar that’s deleted while the page is open gets made again', async () => {
+  const google = fakeGoogle();
+  const first = await browser.open({ google });
+  await first.choose(); await first.connect(); await first.save();
+  const { page, choose, connect, save } = await browser.open({ google });
+  await choose({ first: '2027-02-01' }); await connect();
+  google.remove('work');
+  await save();
+  assert.match(await page.innerText('.problem'), /404/);
+  await page.click('#go:has-text("Look at my calendar again")');
+  await page.waitForSelector('.save:has-text("a new calendar")');
+  await save();
+  assert.match(await page.innerText('.result'), /Saved and checked/);
+  assert.equal(google.events().length, 6);
+});
+
+test('the name can’t change while the calendar is being looked at', async () => {
+  const { page, google, choose } = await browser.open();
+  await choose();
+  await page.click('#change');
+  let answer;
+  google.wait = new Promise(resolve => { answer = resolve; });
+  await page.click('#go');
+  await page.waitForSelector('#app[data-busy="Looking at your calendar"]');
+  assert.equal(await page.isDisabled('#name'), true);
+  answer();
+  await page.waitForSelector('#go:has-text("Save to calendar")');
+  assert.equal(await page.isDisabled('#name'), false);
 });
 
 test('a shift Google won’t take is reported, never counted as saved', async () => {

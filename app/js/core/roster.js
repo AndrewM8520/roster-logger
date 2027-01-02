@@ -8,11 +8,16 @@ export class RosterError extends Error {}
 
 const SAME_LINE = 1.5;   // points. Text in one row is within 0.3, and rows are at least 7.6 apart
 const NEAR_LINE = 5;     // close enough to a row to be worth asking about
+const HEADING = 10;      // the days and dates are within 5.1 of “DES.”, and the first row is at least 12.8 below it
 const OFF_CENTRE = 0.25; // of a column's width. Codes are centred under their date
 
 const isDay = text => WEEKDAYS.includes(text.toUpperCase());
 const DATE = /^(\d{1,2})-([a-z]{3})[a-z]?$/i;
-const MARKING = /^(OFFICIAL\b.*|#)$/i;   // the security marking at the top and bottom of each page
+// The security marking at the top and bottom of each page. Its # is a separate piece of text, and
+// one anywhere else could be by somebody's shift.
+const MARKING = /^OFFICIAL\b/i;
+const isMarking = (item, items) => MARKING.test(item.text)
+  || (item.text === '#' && items.some(other => MARKING.test(other.text) && Math.abs(other.y - item.y) < SAME_LINE));
 const byX = (a, b) => a.x - b.x;
 
 export function readRoster(pages, today) {
@@ -20,7 +25,7 @@ export function readRoster(pages, today) {
     number: page.number,
     items: page.items
       .map(item => ({ ...item, text: item.text.trim() }))
-      .filter(item => item.text && !MARKING.test(item.text))
+      .filter((item, _, items) => item.text && !isMarking(item, items))
       .map(item => ({ ...item, right: item.x + item.width, mid: item.x + item.width / 2 })),
   }));
   if (!read.some(page => page.items.length)) {
@@ -46,14 +51,19 @@ export function readRoster(pages, today) {
 }
 
 function findHeader({ number, items }, today) {
-  const days = items.filter(item => isDay(item.text)).sort(byX);
-  const dates = items.filter(item => DATE.test(item.text)).sort(byX);
-  if (!days.length && !dates.length) return null;
-
-  const problem = new RosterError(`I can’t match up the days and dates along the top of page ${number}, so I can’t tell which day a shift is on.`);
   const role = items.find(item => item.text === 'DES.');
   const hours = items.find(item => item.text === 'HRS');
-  if (!role || !hours || dates.length < 7 || days.length !== dates.length) throw problem;
+  // Somebody's surname can be Sun, and a footer can have a date in it
+  const inHeading = item => !role || (item.x > role.x && Math.abs(item.y - role.y) < HEADING);
+  const named = items.filter(item => isDay(item.text) || DATE.test(item.text));
+  const heading = named.filter(inHeading).sort(byX);
+  const days = heading.filter(item => isDay(item.text));
+  const dates = heading.filter(item => DATE.test(item.text));
+  if (role ? !named.length : named.length < 7) return null;
+
+  const problem = new RosterError(`I can’t match up the days and dates along the top of page ${number}, so I can’t tell which day a shift is on.`);
+  const second = named.length - heading.length >= 7;   // another set of dates further down the page
+  if (!role || !hours || second || dates.length < 7 || days.length !== dates.length) throw problem;
 
   const pitch = (dates.at(-1).mid - dates[0].mid) / (dates.length - 1);
   const straight = dates.every((date, i) =>
@@ -150,10 +160,13 @@ function readTotals({ number, items, header }) {
 
 const plain = name => name.toUpperCase().replace(/[^\p{L}]/gu, '');
 const surname = name => plain(name.trim().split(/[\s.,]+/)[0]);
+// ASHE isn't ASH E.
+const sameLetters = (a, b) => plain(a) !== '' && plain(a) === plain(b);
+const sameName = (a, b) => sameLetters(a, b) && surname(a) === surname(b);
 
 // The one row with this name. A near miss is never used, only suggested.
 export function findRow(roster, name) {
-  const matches = plain(name) ? roster.rows.filter(row => plain(row.name) === plain(name)) : [];
+  const matches = roster.rows.filter(row => sameName(row.name, name));
   const filled = matches.filter(row => row.cells.some(cell => cell.text));
   if (filled.length > 1) {
     return { problem: `${filled[0].name} is on this roster ${filled.length} times (pages ${filled.map(r => r.page).join(' and ')}), so I can’t tell which row to use. Add this one by hand.`, suggestions: [] };
@@ -166,7 +179,7 @@ export function findRow(roster, name) {
     const twin = matches.find(other => other !== row);
     return { row: twin ? { ...row, emptyTwin: twin.page } : row };
   }
-  const close = [...new Set(roster.rows.filter(row => couldBe(name, surname(row.name))).map(row => row.name))].slice(0, 6);
+  const close = [...new Set(roster.rows.filter(row => sameLetters(row.name, name) || couldBe(name, surname(row.name))).map(row => row.name))].slice(0, 6);
   return {
     problem: !plain(name) ? 'Type your name the way the roster prints it.'
       : `“${name.trim()}” isn’t on this roster.${close.length ? '' : ' Type it the way the PDF prints it, surname first, like WATTLE K.'}`,

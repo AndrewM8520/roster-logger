@@ -108,12 +108,13 @@ It matters that it's on the Home Screen. Safari
 [deletes what a page keeps](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)
 after seven days of use without a visit to it, and Home Screen apps are counted separately.
 
-To take the screenshot: open View Roster in Employee Online, scroll until the month and every week
-are showing, and take a normal screenshot. The first time, the page asks her to confirm each of her
-shift times. After that it only asks about new ones.
+To take the screenshot: open View Roster in Employee Online, move the page until the date at the top,
+all seven days and every week are showing, close anything that's open on top, and take a normal
+screenshot. The first time, the page asks her to confirm each of her shift times. After that it only
+asks about new ones.
 
 A new version of the site reaches her phone the second time she opens the app after it's deployed,
-because the first time it opens the copy it already has.
+because the first time it opens the copy it already has. She has to close the app in between.
 
 ## The PDF version on an iPhone
 
