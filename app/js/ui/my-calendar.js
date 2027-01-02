@@ -117,7 +117,8 @@ const saveEdit = () => {
   const wrong = !what ? 'Choose what’s on this day.'
     : shift && (!start || !end) ? 'Put in when the shift starts and finishes.'
       : shift && start === end ? 'The start and finish are the same time.'
-        : what === 'day' && overnight({ start, end }) ? 'A day shift can’t finish before it starts. Check the times.' : '';
+        : what === 'day' && overnight({ start, end }) ? 'A day shift can’t finish before it starts. Check the times.'
+          : what === 'night' && !overnight({ start, end }) && start >= '05:00' && start < '12:00' ? 'That starts in the morning, so it isn’t a night shift. Check am and pm.' : '';
   if (wrong) { set({ problem: wrong }); document.getElementById('problem')?.focus(); return undefined; }
   return during('Saving', async () => {
     const days = { ...data.days };
@@ -253,6 +254,14 @@ function showHeadline() {
 const problemBox = () => state.problem && h('div', { class: 'problem', id: 'problem', tabindex: '-1' }, h('p', {}, state.problem));
 const saidBox = () => state.said && h('p', { class: 'said', id: 'said', tabindex: '-1' }, state.said);
 const button = (label, onclick, props = {}) => h('button', { type: 'button', disabled: Boolean(state.busy), onclick, ...props }, label);
+
+// For what can't be undone. It appears where another button just was, so the second half of a double
+// tap would land on it. That's why it's off for a moment.
+const forGood = (label, onclick) => {
+  const it = button(label, onclick, { class: 'main', disabled: true });
+  if (!state.busy) setTimeout(() => { it.disabled = false; }, 700);
+  return it;
+};
 
 // The first thing to see: the shift that's on, or the next one. It never says there's nothing
 // coming up unless every day up to the end of the roster is known, and today is one of them.
@@ -509,13 +518,13 @@ function settingsScreen() {
         backup?.locked && h('form', { class: 'start', novalidate: true, onsubmit: openLocked }, passcodeField('backup-passcode', 'The passcode it was made with', 'off'), go('Open it')),
         backup?.data && h('div', { class: 'sure' },
           h('p', {}, h('b', {}, `${count(Object.keys(backup.data.days).length, 'day')} in ${backup.name}.`), ' This replaces everything on your calendar now.'),
-          h('div', { class: 'both' }, button('Replace', restore, { class: 'main' }), button('Cancel', () => set({ backup: null })))))),
+          h('div', { class: 'both' }, forGood('Replace', restore), button('Cancel', () => set({ backup: null })))))),
     h('section', {}, h('h2', {}, 'Delete everything'),
       h('div', { class: 'card start' }, state.sure === 'delete' ? sureDelete() : [h('p', {}, 'Takes your shifts and passcode out of this app. Backups you’ve made are files, so delete those yourself.'), button('Delete everything', () => { set({ sure: 'delete' }); document.getElementById('no')?.focus(); })])),
   ];
 }
 const sureDelete = () => h('div', { class: 'sure' }, h('p', {}, h('b', {}, 'Delete it all?'), ' It can’t be undone, unless you have a backup.'),
-  h('div', { class: 'both' }, button('Delete', deleteAll, { class: 'main' }), button('Keep it', () => set({ sure: '' }), { id: 'no' })));
+  h('div', { class: 'both' }, forGood('Delete', deleteAll), button('Keep it', () => set({ sure: '' }), { id: 'no' })));
 
 function lockScreen() {
   return h('section', { class: 'locked' },
@@ -548,6 +557,8 @@ document.addEventListener('visibilitychange', () => {
   const gone = Date.now() - left;
   if (gone > AWAY || gone < 0) lockNow();
   catchUp(true);
+  // Opening the page looks for a new version by itself, but an app left open might not be opened for weeks
+  navigator.serviceWorker?.getRegistration().then(kept => kept?.update()).catch(() => {});
 });
 setInterval(() => { if (!document.hidden) catchUp(false); }, 60_000);
 

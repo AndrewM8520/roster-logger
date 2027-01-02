@@ -75,6 +75,27 @@ test('a ward’s name over the month, weeks with nothing on, and a holiday there
   await add(file);
   assert.equal(await page.innerText('#roster-title'), '1 to 28 February 2027');
   assert.deepEqual((await page.locator('.question legend').allInnerTexts()).map(t => t.replace(/\s/g, ' ')), ['Day shift, 8 am to 4:30 pm', '“A, 8 am to 4:30 pm” on Tue 9 Feb']);
+  // With all of the month covered, only the date is left, and March has the same day numbers
+  await press('Cancel');
+  await add(await browser.screenshot({ ward: `${LONG_WARD} 1A2B EAST`, first: '2027-02-01' }));
+  assert.match(await page.innerText('.questions'), /This is for February 2027\s+The ward’s name covers the month/);
+});
+
+test('leave is read, over one day or several', async () => {
+  const { page, add, save, label } = await open();
+  await add(await browser.screenshot({ cells: `ANNUAL|${D}| |ANNUAL*2| |SICK 07:30 - 23:59| | |ANNUAL*6| | | | | ` }));
+  assert.equal(await page.locator('.question').count(), 0);
+  await save();
+  assert.match(await page.innerText('#said'), /1 shift and 10 days of leave/);
+  for (const date of ['18 Mon', '21 Thu', '22 Fri', '26 Tue', '28 Thu', '31 Sun']) assert.equal(await label(`2027-01-${date.slice(0, 2)}`), `${date.slice(3)} ${date.slice(0, 2)} Jan, Annual leave`);
+  assert.deepEqual([await label('2027-01-23'), await label('2027-01-20'), await label('2027-01-25')], ['Sat 23 Jan, Sick leave', 'Wed 20 Jan, No shift', 'Mon 25 Jan, No shift']);
+});
+
+test('something too pale to be sure of is never a day off, even under something else', async () => {
+  const { page, add } = await open();
+  const pale = '#dbe9ff';   // close to the blue that holidays are written in
+  await add(await browser.screenshot({ cells: `${D}|${D}| |DO& D 07:00 - 19:30| | | `, colours: { '2027-01-19': pale, '2027-01-21': ['', '#dff0d8'] } }));
+  assert.deepEqual(await page.locator('.question legend').allInnerTexts(), ['I can’t read Tue 19 Jan', 'There are 2 things on Thu 21 Jan']);
 });
 
 test('a day that can’t be read is asked about, and becomes a question mark if it’s left', async () => {
@@ -140,7 +161,8 @@ test('pictures it can’t trust are refused with a reason, and nothing saved is 
   const before = await kept();
   const refused = async (file, words) => { await add(file); assert.match(await page.innerText('.problem'), words); assert.equal(await page.locator('.calendar').count(), 0); };
   await refused(await browser.screenshot({ scale: .5 }), /too small to read safely/);
-  await refused(await browser.screenshot({ cutOff: true }), /can’t see the bottom of the calendar/);
+  // In the middle of the last week, and exactly on the line above it
+  for (const cutOff of [780, 732]) await refused(await browser.screenshot({ cutOff }), /can’t see the bottom of the calendar/);
   await refused(await browser.screenshot({ popUp: true }), /nothing open on top|can’t see the bottom/);
   await refused(await browser.screenshot({ title: 'My roster', picked: '' }), /can’t read the month/);
   await refused(await browser.screenshot({ title: 'March 2027' }), /don’t fit the month/);
@@ -199,6 +221,33 @@ test('a day can be changed, checked for mistakes, and put back to not known', as
   await page.waitForSelector('#change');
   assert.equal(await label('2026-12-26'), 'Sat 26 Dec, no roster yet');
   assert.deepEqual(Object.keys((await kept()).data.days), ['2026-12-27']);
+});
+
+test('a double tap on Delete everything doesn’t skip the question', async () => {
+  const { page, kept, press } = await open({ days: { '2026-12-26': DAY } });
+  await page.click('#settings');
+  const button = page.getByRole('button', { name: 'Delete everything' });
+  await button.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await button.boundingBox();
+  await page.mouse.dblclick(x + width / 4, y + height / 2);   // where Delete is about to be
+  assert.match(await page.innerText('.sure'), /Delete it all\?/);
+  assert.equal(Object.keys((await kept()).data.days).length, 1);
+  await press('Delete');   // once it's on
+  await page.waitForSelector('#said');
+  assert.equal(await kept(), null);
+});
+
+test('a night shift with am and pm the wrong way round is caught', async () => {
+  const { page, press, label } = await open({ days: { '2026-12-26': OFF } });
+  await page.click('#change');
+  await page.check('#is-night');
+  await page.fill('#start', '07:00'); await page.fill('#end', '19:30');
+  await press('Save');
+  assert.match(await page.innerText('#problem'), /Check am and pm/);
+  await page.fill('#start', '19:00'); await page.fill('#end', '07:30');
+  await press('Save');
+  await page.waitForSelector('#change');
+  assert.equal(await label('2026-12-26'), 'Sat 26 Dec, Night shift, 7 pm to 7:30 am');
 });
 
 test('the arrow keys move through the days, over the end of a month', async () => {

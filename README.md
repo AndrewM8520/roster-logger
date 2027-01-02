@@ -77,9 +77,9 @@ A screenshot has no text in it, so there's more to get wrong, and the checks are
 |---|---|
 | The month, the day numbers and the weekdays fit only one set of dates | The wrong month, or a week missing |
 | The date picked at the top is one of the days showing | A month that's hard to read because a long ward name is printed over it |
-| The calendar's lines are all there | A screenshot with the bottom cut off |
+| The calendar's lines are all there, and there's an even number of weeks | A screenshot with the bottom cut off or covered |
 | The times are read twice, and every digit has to agree | A 9 that looks like a 2 |
-| There's writing on a day with no box it knows | A shift in a colour too pale to be sure of |
+| There's nothing on a day outside the boxes it knows | A shift in a colour too pale to be sure of, or a second thing on one day |
 | Shift times that are new to this person are asked about once | Both readings making the same mistake |
 | The box is the usual colour for its code | A shift that might be cancelled |
 | Nothing is written over the shift | Public holidays, which Employee Online prints on top |
@@ -107,8 +107,8 @@ git clone https://github.com/AndrewM8520/roster-logger.git
 cd roster-logger
 npm ci
 npm start              # http://localhost:8080
-npm run check          # lint and 78 unit tests, a few seconds
-npm run test:browser   # 55 tests in Chrome, about a minute
+npm run check          # lint and 80 unit tests, a few seconds
+npm run test:browser   # 59 tests in Chrome, about a minute
 ```
 
 `leopard.html` is served from the browser's own copy after the first visit. While you're changing
@@ -176,8 +176,8 @@ gets lost, trying again would leave two, with every shift in both. So it looks f
 - It can't see colours or crossed-out text, only the letters. That's one reason for showing the
   printed row next to what it read.
 - Scans and photos of the PDF don't work, because there's no text in them.
-- The Employee Online version has only been tried on two people's screenshots. It knows D, N and
-  DO, and asks about any other code.
+- The Employee Online version has only been tried on two people's screenshots. It knows D, N,
+  DO, ANNUAL and SICK, and asks about any other code. Cancelled shifts haven't been seen yet.
 - It can only see overlaps in its own calendar, not in the person's other ones.
 - With a PDF, shift times are the same every time: 7 am to 7:30 pm, and 7 pm to 7:30 am. A
   screenshot has its own times. In Google Calendar they're Sydney time.
