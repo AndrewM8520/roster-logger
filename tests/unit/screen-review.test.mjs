@@ -148,6 +148,19 @@ test('an unknown code is asked about once, whatever it looks like', () => {
   assert.equal(done.ready, true);
 });
 
+test('A is an education day in the morning, and asked about at any other time', () => {
+  const A = box('A 08:00 - 16:30');
+  const result = check({ 3: A }, {}, [...SEEN, 'A 08:00-16:30']);
+  assert.deepEqual([result.questions, result.ready], [[], true]);
+  assert.deepEqual(plan(result.days, '').map(e => [e.summary, e.start.dateTime, e.end.dateTime]), [['Education day', '2027-01-21T08:00:00', '2027-01-21T16:30:00']]);
+  assert.deepEqual(check({ 3: A }).questions.map(q => q.title.replace(/\s/g, ' ')), ['Education day, 8 am to 4:30 pm']);   // new times, like any shift's
+  // On other wards it can be an afternoon shift
+  const afternoon = check({ 3: box('A 13:00 - 21:30') });
+  assert.match(afternoon.questions[0].text, /don’t know this abbreviation/);
+  assert.equal(afternoon.ready, false);
+  assert.match(check({ 3: box('A', { again: '' }) }).questions[0].text, /can’t see when it starts/);
+});
+
 test('leave is known, and has no shift on it', () => {
   const BROWN = [187, 183, 156];
   const annual = box('ANNUAL', { again: '', paper: BROWN });

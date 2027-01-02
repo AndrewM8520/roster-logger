@@ -2,7 +2,7 @@
 // browser. Real ones show someone's shifts, so they never go in this repo.
 import { addDays, shortDate } from '../app/js/core/dates.js';
 
-const LOOKS = { D: ['#5fba47', '#000'], N: ['#3f832d', '#fff'], DO: ['#7b7b7b', '#fff'], ANNUAL: ['#bbb79c', '#000'], SICK: ['#bbb79c', '#000'] };
+const LOOKS = { D: ['#5fba47', '#000'], N: ['#3f832d', '#fff'], A: ['#5fba47', '#000'], DO: ['#7b7b7b', '#fff'], ANNUAL: ['#bbb79c', '#000'], SICK: ['#bbb79c', '#000'] };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthOf = iso => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 

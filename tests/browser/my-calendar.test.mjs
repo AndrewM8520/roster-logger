@@ -67,16 +67,18 @@ test('on any phone, or as a compressed copy, each day is right or asked about', 
 });
 
 test('a ward’s name over the month, weeks with nothing on, and a holiday there are all fine', async () => {
-  const { page, add, press } = await open();
+  const { page, add, press, save, label } = await open();
   await add(await browser.screenshot({ ward: LONG_WARD, first: '2027-03-29', picked: '2027-03-31' }));
   assert.equal(await page.innerText('#roster-title'), '29 March to 25 April 2027');
   await press('Cancel');
   const file = await browser.screenshot({ ward: LONG_WARD, first: '2027-02-01', cells: ` | | | | | | |D 08:00 - 16:30|A 08:00 - 16:30| | | | | | | | | | | | | | | | | | | `, holidays: { '2027-02-23': 'Made Up Day' } });
   await add(file);
   assert.equal(await page.innerText('#roster-title'), '1 to 28 February 2027');
-  assert.deepEqual((await page.locator('.question legend').allInnerTexts()).map(t => t.replace(/\s/g, ' ')), ['Day shift, 8 am to 4:30 pm', '“A, 8 am to 4:30 pm” on Tue 9 Feb']);
+  assert.deepEqual((await page.locator('.question legend').allInnerTexts()).map(t => t.replace(/\s/g, ' ')), ['Day shift, 8 am to 4:30 pm', 'Education day, 8 am to 4:30 pm']);
+  for (const question of await page.locator('.question').all()) await question.getByLabel('They’re right').check();
+  await save();
+  assert.equal((await label('2027-02-09')).replace(/\s/g, ' '), 'Tue 9 Feb, Education day, 8 am to 4:30 pm');
   // With all of the month covered, only the date is left, and March has the same day numbers
-  await press('Cancel');
   await add(await browser.screenshot({ ward: `${LONG_WARD} 1A2B EAST`, first: '2027-02-01' }));
   assert.match(await page.innerText('.questions'), /This is for February 2027\s+The ward’s name covers the month/);
 });
