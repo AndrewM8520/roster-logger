@@ -50,7 +50,6 @@ async function during(busy, work) {
 // ------------------------------------------------------------------ what the buttons do
 
 const chooseFile = file => during('Reading the roster', async () => {
-  const { name } = settings;
   state.pdf?.close();
   state = { ...fresh(), busy: state.busy };
   const { openPdf } = await reading;
@@ -58,8 +57,7 @@ const chooseFile = file => during('Reading the roster', async () => {
   state.pdf = pdf;
   state.fileName = file.name;
   state.roster = readRoster(pdf.pages, rightNow().date);
-  // If the name is still being typed, looking now would use half of it. There's a button for when it's done.
-  if (settings.name === name || document.activeElement?.id !== 'name') await useName();
+  await useName();
 });
 
 async function useName() {
@@ -71,6 +69,7 @@ async function useName() {
 const tryName = () => during('Finding your row', useName);
 
 const look = async () => {
+  state.existing = null;   // if this fails, what was there before doesn't count any more
   state.calendar = await google.findCalendar();
   if (state.calendar && !settings.location) settings.location = state.calendar.location;
   state.existing = state.calendar ? await google.listEvents(state.calendar, state.roster.dates) : [];
@@ -85,21 +84,29 @@ const tryAgain = () => lookAfter();
 const save = () => {
   if (state.busy) return undefined;
   const { days } = currentReview();
-  const { actions, ready } = currentComparison(days);
-  if (!ready || !actions.length) return undefined;
+  const agreed = currentComparison(days);
+  if (!agreed.ready || !agreed.actions.length) return undefined;
   return during('Saving', async () => {
     try {
-      if (!state.calendar) Object.assign(state, { calendar: await google.makeCalendar(settings.location), newCalendar: true });
+      if (!state.calendar) {
+        // Another tab or phone could have made one since, and two would mean every shift twice
+        await look();
+        const now = state.calendar && currentComparison(days);
+        if (now && (!now.ready || now.actions.length !== agreed.actions.length)) return;   // it isn't what was agreed to, so show it first
+      }
+      if (!state.calendar) Object.assign(state, { calendar: await google.makeCalendar(settings.location), existing: [], newCalendar: true });
+      const { actions, states } = currentComparison(days);
+      const left = [...states.values()].filter(how => how === 'left').length;
       await google.save(state.calendar, actions, done => say(`Saving ${done} of ${actions.length}`));
       say('Checking your calendar');
       const missing = await readBack(actions);
-      Object.assign(state, { result: { actions, missing, days } });
+      Object.assign(state, { result: { actions, missing, days, left } });
     } catch (error) {
-      // So the button offers to connect again, which looks for the calendar before making one
-      if (!google.signedIn() || !state.calendar) state.existing = null;
+      // Some of it could have been saved, so the calendar has to be looked at again before anything else
+      state.existing = null;
       throw error;
     }
-  }).then(() => { if (state.result) window.scrollTo(0, 0); });
+  }).then(() => { if (state.result) window.scrollTo(0, 0); else if (!state.problem) showNext(); });
 };
 
 // Google can take a moment to show a change, so a mismatch gets a second and third look
@@ -152,7 +159,7 @@ function startForm() {
     h('p', { class: 'hint', id: `${key}-hint` }, hint));
 
   return h('section', { id: 'details', class: 'start card', 'aria-label': 'Your roster', tabindex: '-1' },
-    field('name', 'Your name on the roster', 'Surname, then initial, like WATTLE K.', { disabled: state.busy === 'Finding your row', onchange: () => { if (state.roster) tryName(); } }),
+    field('name', 'Your name on the roster', 'Surname, then initial, like WATTLE K.', { disabled: Boolean(state.busy), onchange: () => { if (state.roster) tryName(); } }),
     field('location', 'Where you work', 'Optional. It goes on each shift.', { autocapitalize: 'words', onchange: () => saveSettings(settings) }),
     h('label', { class: `file${state.busy ? ' waiting' : ''}${state.row ? ' again' : ''}` },
       h('input', { id: 'file', type: 'file', accept: 'application/pdf,.pdf', disabled: Boolean(state.busy), onchange: event => { const [file] = event.target.files; if (file) chooseFile(file); } }),
@@ -160,7 +167,7 @@ function startForm() {
     state.fileName && h('p', { class: 'hint' }, state.fileName),
     state.changing && h('button', { type: 'button', onclick: () => set({ changing: false }) }, 'Done'),
     !state.row && problemBox(),
-    state.roster && !state.row && !state.problem && !state.busy && h('button', { type: 'button', onclick: tryName }, 'Find my shifts'),
+    state.roster && !state.row && !state.busy && h('button', { type: 'button', onclick: tryName }, 'Find my shifts'),
     !state.fileName && h('p', { class: 'hint' }, 'The roster is read on this device and isn’t uploaded. You’ll see your shifts before anything goes in your calendar.'));
 }
 
@@ -213,6 +220,8 @@ function saveBar(checked, comparison, left) {
   if (checked.otherWard) content = [h('p', {}, 'The app only knows one ward’s shifts so far, so it can’t save yours. Ask whoever shared it with you to add your ward.'), button('Connect Google Calendar', null, true)];
   else if (!checked.ready) content = [withJump('Answer everything marked in yellow first.', left), button('Connect Google Calendar', null, true)];
   else if (!google.isSetUp()) content = [h('p', {}, 'Google Calendar isn’t set up for this site yet, so shifts can be checked but not saved.')];
+  else if (!comparison && state.calendar) content = [h('p', {}, 'Some of this may already be in your calendar, so I’ll look again before saving anything.'),
+    google.signedIn() ? button('Look at my calendar again', tryAgain) : button('Connect Google Calendar', connect)];
   else if (!comparison) content = [h('p', {}, `${summary(checked.days)}. Nothing is saved until the next step.`), button('Connect Google Calendar', connect),
     h('p', { class: 'hint' }, 'Google may say it hasn’t verified this app. If it does, choose Continue, or Advanced and then Go to Roster Logger. Then tick both boxes.')];
   else if (!comparison.ready) content = [withJump('Answer the questions about your calendar first.', left), button('Save to calendar', null, true)];
@@ -226,7 +235,7 @@ function saveBar(checked, comparison, left) {
 }
 
 function resultScreen() {
-  const { actions, missing, days } = state.result;   // as they were when they were sent
+  const { actions, missing, days, left } = state.result;   // as they were when they were sent
   const good = actions.filter(a => !missing.includes(a));
   const items = list => h('ul', { class: 'saved' }, list.map(a => h('li', {}, a.title)));
   const done = list => h('ul', { class: 'saved shifts card' }, list.map(a => (a.how === 'delete'
@@ -244,7 +253,7 @@ function resultScreen() {
   return [h('section', { class: 'result' },
     h('span', { class: 'big-cat', 'aria-hidden': 'true' }),
     h('h2', { tabindex: '-1' }, 'Saved and checked'),
-    h('p', {}, `I read “${state.calendar.name}” back and it matches the roster. Shifts have a reminder ${REMINDER} minutes before.`),
+    h('p', {}, `I read “${state.calendar.name}” back and ${left ? `this is all there. I left ${count(left, 'other day')} the way you said` : 'it matches the roster'}. Shifts have a reminder ${REMINDER} minutes before.`),
     done(good),
     state.newCalendar && h('p', { class: 'hint' }, `“${state.calendar.name}” is a new calendar. If you can’t see it in the Google Calendar app, tick it in the app’s menu.`),
     h('p', { class: 'hint' }, 'If you swap a shift, change it in Google Calendar. The app won’t undo it without asking.'),

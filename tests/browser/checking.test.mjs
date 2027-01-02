@@ -55,6 +55,31 @@ test('a slip in the name still gets a suggestion, and one with nothing on its ro
   assert.equal(await page.locator('.calendar').count(), 0);
 });
 
+test('the name can’t change while a roster is being read, so half of one is never looked for', async () => {
+  const { page, choose } = await browser.open();
+  await page.evaluate(() => {
+    const read = Blob.prototype.arrayBuffer;
+    Blob.prototype.arrayBuffer = async function slow() { await new Promise(resolve => { globalThis.carryOn = resolve; }); return read.call(this); };
+  });
+  await page.fill('#name', 'WATTLE');
+  const chosen = choose({ name: null });
+  await page.waitForFunction(() => globalThis.carryOn);
+  assert.equal(await page.isDisabled('#name'), true);
+  await page.evaluate(() => globalThis.carryOn());
+  await chosen;
+  assert.match(await page.innerText('.problem'), /“WATTLE” isn’t on this roster/);
+});
+
+test('choosing the roster first and typing the name after works too', async () => {
+  const { page, choose } = await browser.open();
+  await choose({ name: null });
+  assert.match(await page.innerText('.problem'), /Type your name/);
+  await page.fill('#name', 'WATTLE K');
+  await page.click('text=Find my shifts');
+  await page.waitForSelector('.calendar');
+  assert.match(await page.innerText('.chosen'), /WATTLE K\./);
+});
+
 test('files that aren’t a roster get a plain explanation', async () => {
   const { page, choose } = await browser.open();
   await choose({ pdf: Buffer.from('not a pdf') });
@@ -136,10 +161,12 @@ test('a personal link fills in the details, and they’re never sent anywhere', 
   await page.waitForFunction(() => document.getElementById('name')?.value === 'BANKSIA J.');
   assert.equal(await page.inputValue('#location'), 'Ward 3');
   // Anyone can write a link, so one can't put a web address on every shift. What was saved is still there.
-  await page.goto('about:blank');
-  await page.goto(`${browser.url}#name=BANKSIA%20J.&work=https://example.com/pay`);
-  await page.waitForSelector('#location');
-  assert.equal(await page.inputValue('#location'), 'Ward 2');
+  for (const work of ['https://example.com/pay', 'example.com', 'a.co/pay']) {
+    await page.goto('about:blank');
+    await page.goto(`${browser.url}#name=BANKSIA%20J.&work=${work}`);
+    await page.waitForSelector('#location');
+    assert.equal(await page.inputValue('#location'), 'Ward 2', work);
+  }
 });
 
 test('someone new says whether the shift times are theirs, and can’t save if they aren’t', async () => {

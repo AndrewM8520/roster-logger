@@ -62,6 +62,38 @@ test('finds a name however it’s punctuated, and never uses a near miss', () =>
   assert.match(findRow(roster, '  ').problem, /Type your name/);
 });
 
+test('a surname that runs into somebody else’s initial is never used, only suggested', () => {
+  const staff = sampleStaff();
+  staff[1].push({ name: 'ASH E.', role: 'RN', cells: cellsFrom('D|D| | | | | | | | | | | | ') });
+  const roster = read({ staff });
+  for (const name of ['ASHE', 'Ashe.', 'AS HE']) assert.deepEqual([findRow(roster, name).row, findRow(roster, name).suggestions], [undefined, ['ASH E.']], name);
+  for (const name of ['ASH E', 'ash, e.']) assert.equal(findRow(roster, name).row.name, 'ASH E.');
+  staff[2].push({ name: 'ASHE', role: 'RN', cells: cellsFrom('N|N| | | | | | | | | | | | ') });
+  assert.deepEqual(['ASHE', 'ASH E.'].map(name => findRow(read({ staff }), name).row.page), [3, 2]);
+});
+
+test('a surname or a footer that looks like a day or a date doesn’t get in the way', () => {
+  const pages = rosterPages().map(p => ({ ...p, items: [...p.items, { text: 'SUN', x: 52, y: 300, width: 9 }, { text: '18-Jan', x: 300, y: 30, width: 18 }] }));
+  const { row } = findRow(readRoster(pages, TODAY), ME);
+  assert.deepEqual(codes(row), MY_CELLS);
+  // A page of notes with a date in it is one to check, like any other page that isn't a roster
+  const notes = { number: 4, items: [{ text: '18-Jan', x: 50, y: 700, width: 20 }] };
+  assert.deepEqual(readRoster([...rosterPages(), notes], TODAY).skippedPages, [4]);
+});
+
+test('refuses a page with another set of dates further down it', () => {
+  const [first, ...others] = rosterPages();
+  const second = first.items.filter(i => /^(MON|TUE|WED|THU|FRI|SAT|SUN|\d+-Jan)$/.test(i.text)).map(i => ({ ...i, y: i.y - 200 }));
+  assert.equal(second.length, 28);
+  assert.throws(() => readRoster([{ ...first, items: [...first.items, ...second] }, ...others], TODAY), /can’t match up the days and dates/);
+});
+
+test('only the # that’s part of the security marking is left out', () => {
+  const marked = staff => rosterPages({ staff }).map(p => ({ ...p, items: [...p.items, { text: '#', x: 344, y: 813, width: 3 }] }));
+  const { row } = findRow(readRoster(marked(sampleStaff(cellsFrom('#|D #| | | | | | | | | | | | '))), TODAY), ME);
+  assert.deepEqual(codes(row).slice(0, 3), ['#', 'D #', '']);
+});
+
 test('won’t choose between two rows with the same name, and says so if it skipped an empty one', () => {
   const staff = sampleStaff();
   staff[1].push({ name: 'WATTLE. K', role: 'RN', cells: MY_CELLS.map(() => '') });

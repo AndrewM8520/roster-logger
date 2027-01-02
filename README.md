@@ -107,8 +107,8 @@ git clone https://github.com/AndrewM8520/roster-logger.git
 cd roster-logger
 npm ci
 npm start              # http://localhost:8080
-npm run check          # lint and 80 unit tests, a few seconds
-npm run test:browser   # 59 tests in Chrome, about a minute
+npm run check          # lint and 85 unit tests, a few seconds
+npm run test:browser   # 67 tests in Chrome, about a minute
 ```
 
 `leopard.html` is served from the browser's own copy after the first visit. While you're changing

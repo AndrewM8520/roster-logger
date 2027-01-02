@@ -120,3 +120,10 @@ test('a page with no dates, and extra text by the row, have to be checked', () =
   assert.deepEqual(ids(check(undefined, { mine: { extra: [['AL', 560]] } })), ['strays']);
   assert.deepEqual(ids(check(undefined, { mine: { nudge: { 4: 9 } } })), ['place-2027-01-22']);
 });
+
+test('a code before the first date has to be checked, and anything else there is only mentioned', () => {
+  const code = check(undefined, { mine: { beside: 'N' } });
+  assert.deepEqual([ids(code), code.ready, code.notes], [['beside'], false, []]);
+  const words = check(undefined, { mine: { beside: 'AGENCY' } });
+  assert.deepEqual([ids(words), words.ready, words.notes], [[], true, ['“AGENCY” is written beside your name.']]);
+});

@@ -91,7 +91,7 @@ export async function findCalendar() {
       const shifts = (await listAll(events(c), { singleEvents: true, maxResults: 2500 })).length;
       return `“${c.summaryOverride ?? c.summary}” with ${shifts || 'no'} ${shifts === 1 ? 'shift' : 'shifts'}`;
     }));
-    throw new GoogleError(`You have ${mine.length} calendars made by this app: ${list(each)}. Delete the one you don’t use in Google Calendar, then try again.`);
+    throw new GoogleError(`You have ${mine.length} calendars made by this app: ${list(each)}. In Google Calendar, delete the one you don’t use, or unsubscribe from it if it’s someone else’s. Then try again.`);
   }
   return mine[0] ? { id: mine[0].id, name: mine[0].summaryOverride ?? mine[0].summary, location: mine[0].location ?? '' } : null;
 }

@@ -22,6 +22,7 @@ export function fakeGoogle() {
     addList: id => events.set(id, new Map()),
     events: () => [...(events.get('work') ?? new Map()).values()],
     put(event) { events.get('work').set(event.id, event); },
+    remove(id) { events.delete(id); calendars.splice(calendars.findIndex(c => c.id === id), 1); },
     writes: () => requests.filter(r => r.method !== 'GET'),
     async attach(context) {
       await context.addInitScript(how => { globalThis.fakeSignIn = how; }, fake.signIn);
